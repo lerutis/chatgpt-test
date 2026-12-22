@@ -1,0 +1,231 @@
+<!doctype html>
+<html lang="sv">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Grattis på fredagen</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#080719;color:#fff4ce;font:bold 16px monospace;display:grid;place-items:center;min-height:100dvh}
+main{width:min(96vw,114dvh,1000px);text-align:center;container-type:inline-size}
+section{position:relative;box-shadow:0 0 0 2px #524884,0 0 48px #291452}
+canvas{display:block;width:100%;image-rendering:pixelated}
+form{position:absolute;top:44%;left:28%;width:44%;font-size:clamp(10px,2.1cqw,20px);letter-spacing:.1em}
+input,button{display:block;border:0;border-radius:0;font:inherit;width:100%;text-align:center;color:inherit;touch-action:manipulation}
+input{background:#100c2b;border:2px solid #9687ed;padding:1.2cqw;margin:1cqw 0 1.6cqw;font-size:max(16px,2.6cqw)}
+button{cursor:pointer;background:#ffb62e;color:#26102c;box-shadow:0 .7cqw #ba432a;padding:1.35cqw;font-weight:900;font-size:2.6cqw}
+button:active{transform:translateY(.5cqw);box-shadow:none}
+nav{display:flex;gap:1.3cqw;margin-top:2cqw;touch-action:none;user-select:none;-webkit-user-select:none}
+nav button{background:#352969;color:#fff7d4;box-shadow:0 4px #191233;font-size:clamp(16px,3cqw,26px);height:clamp(44px,9cqw,74px);touch-action:none;padding:0}
+nav button:nth-child(5){width:165%;background:#ffb62e;color:#211333}
+footer{margin-top:2.3cqw;font-size:clamp(10px,1.8cqw,16px);color:#b4abd9}
+[hidden]{display:none!important}
+@media(pointer:coarse) and (orientation:landscape){main{width:124dvh}nav{position:fixed;inset:auto 1vw 5vh;display:grid;grid-template-columns:repeat(2,8vw) 1fr repeat(2,8vw);pointer-events:none}nav button{pointer-events:auto}nav button:nth-child(3){grid-column:4}nav button:nth-child(5){grid-column:4/6;width:100%}nav button:last-child{grid-row:2;grid-column:1/3}footer{display:none}}
+</style>
+<main>
+<section>
+<canvas width="360" height="270" aria-label="Grattis på fredagen – plattformsspel"></canvas>
+<form><label for="name">DIN KARAKTÄR</label><input id="name" maxlength="12" value="Erik" autocomplete="off" spellcheck="false"><button>▶ STARTA SPELET</button></form>
+</section>
+<nav hidden><button data-k="left">◀</button><button data-k="right">▶</button><button data-k="up">▲</button><button data-k="down">▼</button><button data-k="jump">HOPPA</button><button data-k="pause">Ⅱ</button></nav>
+<footer>Piltangenter för att gå och klättra · Mellanslag för hopp · P för paus</footer>
+</main>
+<script>
+const $=s=>document.querySelector(s),ctx=$('canvas').getContext('2d'),form=$('form'),field=$('input'),nav=$('nav')
+const ink='#100c29',cream='#fff5cd',gold='#ffc42c',pink='#ff507a',mint='#55ffdc'
+function box(x,y,w,h,c){ctx.fillStyle=c;ctx.fillRect(Math.round(x),Math.round(y),w,h)}
+const letters='ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789ÅÄÖ!?+.-/♥:'
+const glyphs='0e11111f111111 1e11111e11111e 0f10101010100f 1e11111111111e 1f10101e10101f 1f10101e101010 0f10101711110f 1111111f111111 1f04040404041f 0702020212120c 11121418141211 1010101010101f 111b1515111111 11191513111111 0e11111111110e 1e11111e101010 0e11111115120d 1e11111e141211 0f10100e01011e 1f040404040404 1111111111110e 11111111110a04 11111115151b11 11110a040a1111 11110a04040404 1f01020408101f 0e11131519110e 040c040404040e 0e11010204081f 1e01010e01011e 02060a121f0202 1f10101e01011e 0e10101e11110e 1f010204080808 0e11110e11110e 0e11110f01010e 04000e111f1111 0a000e111f1111 0a000e1111110e 04040404040004 0e110102040004 0004041f040400 00000000000606 0000001f000000 01010204081010 000a1f1f0e0400 00040000000400'.split(' ').map(g=>g.match(/../g).map(h=>parseInt(h,16)))
+function txt(s,x,y,c=cream,z=1,center=true){
+ s=String(s).toUpperCase()
+ if(center)x-=(s.length*6-1)*z/2
+ for(let ch of s){glyphs[letters.indexOf(ch)]?.forEach((row,j)=>{for(let i=0;i<5;i++)if(row&(16>>i))box(x+i*z,y+j*z,z,z,Array.isArray(c)?c[j]:c)});x+=6*z}
+}
+const palette={K:ink,W:'#fffdf1',C:cream,Y:gold,O:'#f28311',B:'#a03621',R:pink,S:'#ffb078',T:mint,V:'#6352cb',L:'#9b92ff',D:'#34254f'}
+function sprite(rows,x,y,z=1,flip=false){
+ rows.forEach((row,j)=>[...row].forEach((v,i)=>{if(palette[v])box(x+(flip?row.length-1-i:i)*z,y+j*z,z,z,palette[v])}))
+}
+function beer(x,y,z=1,f=false){
+ sprite(['...WW..WW....','.WWWWWWWWW...','WWWWWWWWWWW..','WCCWWCCCCC...','WWYWCYYYYWCC.','CWYOYYOYOW.WC','CYYOYYOYOW..W','CWYOYYYYOW..W','CWYOYYOYOW.WC','CYOOYYOOOWCC.','COOOOOOOOW...','CCCCCCCCCC...','WWWWWWWWWW...'],x,y,z,f)
+}
+function hero(x,y,walk,flip,drink,z=1){
+ const frame=walk&&Math.sin(t*18)>0
+ sprite(['...RRRRR...','..RRRRRRRR.','..BBSSSS...','..BSSSKSS..','..SSSSSSSS.','...BBBBBS..','....SSS....','..TTTWTTT..','.TTTTWTTT..','.STTTWTTSS.','.STTTTTTT..','..VVVVVV...','..VVV.VV...',frame?'.VVV...VV..':'..VV..VV...',frame?'CCC....CCC.':'..CCC.CCC..'],x-5*z,y-15*z,z,flip)
+ if(drink)beer(x+(flip?-15:3)*z,y-16*z,z,flip)
+}
+function skyline(){
+ for(let i=0;i<27;i++)box(0,i*10,360,10,'hsl('+(244+i*2.7)+' 59% '+(9+i*1.35)+'%)')
+ for(let i=0;i<78;i++)box((i*97)%359,(i*i*31)%176,1,1,Math.sin(t*3+i)>.45?cream:'#8370b8')
+ for(let i=-13;i<=13;i++){let w=Math.floor(Math.sqrt(180-i*i));box(316-w,29+i,2*w,1,cream)}
+ for(let i=0;i<24;i++){
+ let h=38+(i*53)%83,x=i*16,y=255-h
+ box(x,y,15,h,'#211943');box(x+4,y-5,6,6,'#211943')
+ for(let a=2;a<14;a+=5)for(let b=y+4;b<254;b+=7)if((a*b+i)%5<3)box(x+a,b,2,3,(b+i)%4?'#685081':'#ec9862')
+ }
+}
+function floor(x,y,w){
+ box(x,y,w,12,ink);box(x,y,w,2,'#ffb16a')
+ for(let i=0;i<w-1;i+=12){box(x+i,y+2,11,4,'#c74442');box(x+i,y+2,11,1,'#ff7052');box(x+i,y+7,11,3,'#772e48')}
+}
+function ladder(x,y,h){
+ for(let i=4;i<h;i+=6)box(x-5,y+i,11,2,'#6cc5db')
+ for(let a of [-6,5]){box(x+a,y,2,h,'#317cbb');box(x+a,y,1,h,mint)}
+}
+let state='menu',t=0,best=0,audio
+try{best=+localStorage.fridayBest||0;field.value=localStorage.fridayName||'Erik'}catch{}
+function tone(f,d=.09,delay=0){
+ if(!audio)return
+ let o=audio.createOscillator(),g=audio.createGain(),a=audio.currentTime+delay
+ o.type='square';o.frequency.value=f;g.gain.setValueAtTime(.035,a);g.gain.exponentialRampToValueAtTime(.001,a+d);o.connect(g).connect(audio.destination);o.start(a);o.stop(a+d)
+}
+function menu(){
+ skyline()
+ ladder(28,213,40);ladder(331,213,40);floor(0,213,72);floor(288,213,72);floor(0,253,360)
+ hero(53,213,false,false,true,2)
+ beer(300,186,2)
+ for(let i=0;i<2;i++){
+ let s=['GRATTIS PÅ','FREDAGEN'][i],z=i?6:4,y=i?56:19
+ for(let j=6;j>0;j--)txt(s,180,y+j,j>4?ink:'#ac3524',z)
+ txt(s,180,y,i?[cream,'#ffe97b','#ffdc4b',gold,'#ffad18','#ff9911','#ff8313']:cream,z)
+ }
+ for(let x of [13,309]){
+ let y=64+Math.round(2*Math.sin(t*3));beer(x,y,3,x>100)
+ for(let j=0;j<5;j++)box(x+4+j*6,y-3-(j*9+t*14)%22|0,2,2,gold)
+ }
+ box(88,111,184,89,ink)
+ txt('DRICK ALL ÖL OCH NÅ BAREN',180,215,cream)
+ txt('HOPPA ÖVER JOBBET!',180,228,gold)
+ txt('REKORD  '+best,180,242,mint)
+}
+const levels=[
+ [[290,65,278],[[132],[205],[118],[194]],[1,2]],
+ [[70,282,76],[[230],[145,320],[43,206],[153]],[0,1,2]],
+ [[254,121,306],[[76,317],[49,188],[228],[74,179]],[0,1,2,3]]
+]
+const Y=i=>249-i*60,keys=new Set()
+let level,p,hp,score,items,enemies,ladders,jump,toast,ttl,player,remaining,exitX
+function spawn(){p={x:22,y:Y(0),row:0,v:0,lad:null,safe:1.6,sip:0,flip:false};jump=false}
+function startLevel(i){
+ level=i;spawn();let [ls,beers,foes]=levels[i];ladders=ls
+ items=beers.flatMap((xs,r)=>xs.map(x=>({x,r})))
+ enemies=foes.map((r,j)=>({x:170+j*37,r,v:(j%2?-1:1)*(37+i*10+j*3)}))
+ exitX=i===1?334:26;remaining=90
+ say(['STÄMPLA UT!','MÖTE KL 16.59!','SISTA BESTÄLLNINGEN!'][i])
+}
+function say(s){toast=s;ttl=1.35}
+function finish(won){
+ state=won?'won':'lost';best=Math.max(score,best)
+ try{localStorage.fridayBest=best}catch{}
+ form.hidden=false;nav.hidden=true;$('form button').textContent='▶ SPELA IGEN'
+ keys.clear()
+}
+form.onsubmit=e=>{
+ e.preventDefault();field.blur()
+ try{audio??=new AudioContext();audio.resume()}catch{}
+ player=field.value.trim()||'Gäst';field.value=player
+ try{localStorage.fridayName=player}catch{}
+ hp=3;score=0;state='play';form.hidden=true;nav.hidden=false;keys.clear();startLevel(0)
+ ;[330,440,554,660].forEach((v,i)=>tone(v,.14,i*.09))
+}
+function pause(){
+ if(!['play','pause'].includes(state))return
+ state=state==='play'?'pause':'play';keys.clear();jump=false;nav.lastElementChild.textContent=state==='play'?'Ⅱ':'▶'
+}
+function press(k){
+ if(k==='pause')return pause()
+ if(state!=='play')return
+ keys.add(k);if(k==='jump')jump=true
+}
+const map={ArrowLeft:'left',ArrowRight:'right',ArrowUp:'up',ArrowDown:'down',KeyA:'left',KeyD:'right',KeyW:'up',KeyS:'down',Space:'jump',KeyP:'pause',Escape:'pause'}
+onkeydown=e=>{let k=map[e.code];if(!k||!form.hidden)return;e.preventDefault();if(!e.repeat)press(k)}
+onkeyup=e=>keys.delete(map[e.code])
+onblur=()=>{if(state==='play')pause()}
+for(let b of nav.children){
+ b.onpointerdown=e=>{e.preventDefault();b.setPointerCapture(e.pointerId);press(b.dataset.k)}
+ b.onlostpointercapture=()=>keys.delete(b.dataset.k)
+ b.oncontextmenu=e=>e.preventDefault()
+}
+function hurt(){
+ hp--;tone(115,.28)
+ if(!hp)return finish(false)
+ spawn();remaining=Math.max(remaining,40);say('ÖVERTID! -1 ♥')
+}
+function step(dt){
+ ttl-=dt;p.safe-=dt;p.sip-=dt;remaining-=dt
+ if(remaining<=0)return hurt()
+ const dir=+keys.has('right')-keys.has('left'),climb=+keys.has('up')-keys.has('down')
+ if(p.lad===null&&p.v===0&&climb){
+ let r=p.row-(climb<0?1:0)
+ if(Math.abs(ladders[r]-p.x)<12){p.lad=r;p.x=ladders[r]}
+ }
+ if(p.lad!==null){
+ p.y-=climb*74*dt
+ if(p.y<=Y(p.lad+1)||p.y>=Y(p.lad)){
+ p.row=p.lad+(p.y<=Y(p.lad+1)?1:0);p.y=Y(p.row);p.lad=null
+ }
+ }else{
+ if(dir)p.flip=dir<0
+ p.x=Math.max(8,Math.min(352,p.x+dir*94*dt))
+ if(jump&&!p.v){p.v=-230;tone(490)}
+ p.v+=720*dt;p.y+=p.v*dt
+ if(p.y>=Y(p.row)){p.y=Y(p.row);p.v=0}
+ }
+ jump=false
+ for(let e of enemies){
+ e.x+=e.v*dt;if(e.x<13||e.x>347)e.v*=-1
+ if(p.safe<=0&&Math.abs(e.x-p.x)<11&&Math.abs(Y(e.r)-p.y)<13)return hurt()
+ }
+ items=items.filter(o=>{
+ if(Math.abs(o.x-p.x)>11||Math.abs(Y(o.r)-p.y)>18)return true
+ score+=100;p.sip=.48;tone(660);tone(880,.13,.09);say(['SKÅL! +100','AUTOSVAR PÅ! +100','CHEFEN ÄR OFFLINE! +100'][score/100%3|0]);return false
+ })
+ if(p.row===3&&Math.abs(p.x-exitX)<12&&!p.v&&p.lad===null){
+ if(items.length){say('ÖL KVAR  '+items.length);return}
+ score+=Math.ceil(remaining)*5
+ ;[523,659,784,1047].forEach((f,i)=>tone(f,.2,i*.1))
+ if(level===2)finish(true);else startLevel(level+1)
+ }
+}
+function game(){
+ skyline()
+ box(0,0,360,18,ink)
+ ctx.fillStyle=cream;ctx.font='bold 11px monospace';ctx.fillText(player,6,13,83)
+ txt('♥'.repeat(hp),105,5,pink);txt('BANA '+(level+1)+'/3',161,5)
+ beer(202,2);txt(items.length,223,5,gold);txt(Math.ceil(remaining)+' S',261,5,remaining<15?pink:cream);txt(String(score).padStart(6,'0'),329,5,mint)
+ for(let r=0;r<4;r++)floor(0,Y(r),360)
+ ladders.forEach((x,r)=>ladder(x,Y(r+1),60))
+ let c=items.length?pink:mint
+ box(exitX-14,32,28,37,c);box(exitX-12,34,24,35,ink);txt('BAR',exitX,37,c);box(exitX-10,47,20,22,items.length?'#4c2146':'#188d83');box(exitX+6,57,2,2,gold)
+ for(let o of items)beer(o.x-6,Y(o.r)-16+Math.sin(t*4+o.x)*2)
+ for(let e of enemies){
+ let x=e.x-8,y=Y(e.r)-14
+ box(x+3,y+11,3,3,cream);box(x+11,y+11,3,3,cream)
+ if((level+e.r)%2){
+ box(x+4,y,8,5,ink);box(x+6,y+1,4,3,gold);box(x,y+3,16,10,ink);box(x+1,y+4,14,7,'#ad3d35')
+ }else{box(x,y+1,16,11,cream);box(x,y+1,16,4,pink);box(x+2,y,2,3,ink);box(x+12,y,2,3,ink)}
+ box(x+3,y+6,10,4,ink);box(x+5,y+7,2,2,pink);box(x+10,y+7,2,2,pink)
+ }
+ if(p.safe<=0||Math.floor(t*12)%3||p.safe>1.3)hero(p.x,p.y,keys.size,p.flip,p.sip>0)
+ if(ttl>0){box(85,22,190,13,ink);txt(toast,180,25,gold)}
+ if(state==='pause'){box(87,109,186,45,ink);txt('PAUS',180,116,gold,2);txt('TRYCK P ELLER SPELA',180,138)}
+}
+function draw(){
+ if(state==='menu')menu()
+ else if(form.hidden)game()
+ else{
+ skyline();box(59,42,242,173,ink)
+ txt(state==='won'?'HELG!':'ÖVERTID!',180,54,gold,4)
+ txt(state==='won'?'DU HANN TILL TAKBAREN!':'CHEFEN BOKADE ETT MÖTE',180,92)
+ txt('POÄNG '+score+'   REKORD '+best,180,204,mint)
+ hero(180,256,true,false,true,2);floor(0,256,360)
+ }
+}
+let last=performance.now()
+function loop(now){
+ let d=Math.min(.06,(now-last)/1000);last=now
+ if(state!=='pause')t+=d
+ while(d>0&&state==='play'){let dt=Math.min(d,1/120);step(dt);d-=dt}
+ draw();requestAnimationFrame(loop)
+}
+requestAnimationFrame(loop)
+</script>
+</html>
