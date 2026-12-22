@@ -1,18 +1,87 @@
-<!doctype html><html lang="sv"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Puls — Reaktionstest</title>
+<!doctype html><html lang="sv"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover"><title>Olle • Ramp Rally</title>
 <style>
-*{box-sizing:border-box}body{margin:auto;max-width:880px;padding:5vh 5vw;background:#101114;color:#f7f6f1;font:16px Arial,sans-serif}header,footer{display:flex;justify-content:space-between;align-items:center;font:13px monospace}b{font:900 24px Arial;letter-spacing:-1px}b span{color:#cdff5c}h1{font-size:clamp(35px,6vw,65px);letter-spacing:-.055em;margin:8vh 0 12px}p{color:#babcc4;line-height:1.5;margin:0 0 4vh}button{width:100%;height:42vh;min-height:230px;border:0;border-radius:26px;color:#121411;background-color:#cdff5c;background-image:repeating-radial-gradient(circle at center,transparent 0 28px,#13141417 29px 30px);cursor:pointer;font:bold clamp(32px,6vw,58px) Arial;letter-spacing:-.05em;touch-action:manipulation}small{display:block;font:15px Arial;margin-top:12px}footer{margin-top:24px;color:#c5c6cb}strong{color:white}button:focus-visible{outline:3px solid white;outline-offset:4px}
+*{box-sizing:border-box;touch-action:none;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
+body{margin:0;background:#0b0820;color:white;font:bold 16px monospace;display:grid;grid-template-rows:1fr auto;height:100dvh;overflow:hidden}
+main{position:relative;min-height:0}canvas{width:100%;height:100%;display:block;image-rendering:pixelated}
+nav{display:flex;gap:8px;padding:12px max(10px,env(safe-area-inset-left)) max(16px,env(safe-area-inset-bottom));border-top:3px solid #554285;background:#18132f}
+button{color:#130e2b;font:bold clamp(12px,3vw,19px) monospace;background:#a49aff;border:0;box-shadow:inset 0 4px #ffffff66,0 5px #473576;flex:1;height:clamp(54px,11vh,90px);cursor:pointer;border-radius:6px}
+button.down,button:active{transform:translateY(4px);box-shadow:inset 0 4px #0003;filter:brightness(.85)}
+#gas{background:#54ffc6;flex:1.55}#brake{background:#ff7992}#back{margin-right:3vw}
+header{position:absolute;top:0;width:100%;display:flex;align-items:center;gap:10px;padding:10px 12px;font-size:clamp(12px,3vw,17px);background:#100c29dc}
+#reset{flex:none;width:36px;height:30px;font-size:22px;background:#ffe185}#track{height:7px;flex:1;background:#413560}#bar{background:#4bffda;height:100%;width:0}
+#score{color:#ffe363}#note{position:absolute;bottom:4%;text-align:center;left:0;right:0;font: bold clamp(12px,3.3vw,17px) monospace;text-shadow:2px 2px #100b26}
+#title{position:absolute;top:15%;width:100%;text-align:center;pointer-events:none}
+h1{margin:0;font:italic 1000 min(21vw,14vh)/1 Arial,sans-serif;letter-spacing:-.08em;color:#ffef91;text-shadow:0 4px #ff775c,0 8px #d22a74,5px 11px #241442}
+strong{display:inline-block;background:#241442;padding:4px 12px;letter-spacing:4px;color:#67fff3;transform:skew(-10deg);margin-top:9px}
+@media(max-height:500px){#title{top:22%;text-align:left;padding-left:6%}strong{font-size:10px}nav{padding:6px 12px 10px}#note{bottom:2%}}
 </style>
-<header><b><span>ϟ</span> PULS</b>TEST / 01</header>
-<h1>Hur snabb är du?</h1><p>Starta testet. När ytan blir grön igen, tryck så snabbt du kan. Du kan också använda mellanslag.</p>
-<button id="pad" aria-live="polite">Starta testet</button>
-<footer><span>Försök <strong id="count">0</strong></span><span>Bästa tid <strong id="best">—</strong></span></footer>
+<main><canvas></canvas><header><span id="speed">0 km/h</span><div id="track"><div id="bar"></div></div><span id="dist"></span><span id="score">★ 0</span><button id="reset" aria-label="Börja om">↻</button></header>
+<div id="title"><h1>OLLE</h1><strong>RAMP RALLY</strong></div><div id="note"></div></main>
+<nav><button id="front">↶ BAK</button><button id="back">↷ FRAM</button><button id="brake">BROMS</button><button id="gas">GAS »</button></nav>
 <script>
-const pad=document.querySelector('button');let state=0,timer,startTime,record=Infinity,n=0;
-function show(color,title,hint=''){pad.style.backgroundColor=color;pad.innerHTML=title+'<small>'+hint+'</small>'}
-function run(){
-if(state===0){state=1;show('#ff997d','Vänta…','Tryck när det blir grönt');timer=setTimeout(()=>{show('#cdff5c','Tryck nu!');state=2;startTime=performance.now()},1400+Math.random()*3300);return}
-if(state===1){clearTimeout(timer);show('#c1bbff','För tidigt!','Tryck för att försöka igen')}
-else{let ms=Math.round(performance.now()-startTime);record=Math.min(ms,record);document.querySelector('#best').textContent=record+' ms';document.querySelector('#count').textContent=++n;show('#c1bbff',ms+' ms','Tryck för ett nytt försök')}
-state=0}
-pad.onpointerdown=e=>{if(e.isPrimary&&e.button===0)run()};pad.onclick=e=>{if(e.detail===0)run()};document.onkeydown=e=>{if(e.code==='Space'){e.preventDefault();if(!e.repeat)run()}}
+const $=s=>document.getElementById(s),c=document.querySelector('canvas'),g=c.getContext('2d'),dark='#100c29',mint='#55ffe0',gold='#ffdf55';
+let W,H,X,Y,x,y,v,vy,a,air,t=0,state,score,time,spin,toast,flash;
+const ramps=[340,835,1350,1840,2340,2840],end=3300;
+function terrain(p){for(let i=0;i<ramps.length;i++){let d=p-ramps[i],h=[40,55,47,63,50,60][i];if(d>=-100&&d<105)return h*Math.min(1+d/100,1-d/105)}return 0}
+let angle=p=>Math.atan((terrain(p+3)-terrain(p-3))/6);
+let stars=[],keys=new Map(),held=id=>[...keys.values()].includes(id);
+function reset(){keys.clear();x=y=v=vy=a=score=time=spin=flash=0;air=false;state='ready';stars=ramps.flatMap((p,i)=>[0,1,2].map(j=>({p:p+14+42*j,h:terrain(p)+[8,19,i===3?14:0][j]+14,got:false})));$('title').hidden=false;buttons()}
+function buttons(){for(let b of document.querySelectorAll('nav button'))b.classList.toggle('down',held(b.id))}
+function press(k,id){if(state==='done'||state==='crash'){if(id!=='gas')return;reset()}keys.set(k,id);if(id==='gas'){state='go';$('title').hidden=true}buttons()}
+function release(k){keys.delete(k);buttons()}
+for(let b of document.querySelectorAll('nav button')){b.onpointerdown=e=>{b.setPointerCapture(e.pointerId);press(e.pointerId,b.id)};b.onlostpointercapture=e=>release(e.pointerId)}
+$('reset').onclick=reset;
+onkeydown=e=>{let id={ArrowLeft:'front',ArrowRight:'back',ArrowUp:'gas',ArrowDown:'brake',Space:'gas'}[e.code];if(id){e.preventDefault();if(!e.repeat)press(e.code,id)}if(e.code==='KeyR')reset()};
+onkeyup=e=>release(e.code);onblur=()=>{keys.clear();buttons()};
+function step(dt){
+ t+=dt;if(state!=='go')return;time+=dt;flash-=dt;
+ let lean=+held('front')-held('back');
+ v=Math.max(0,Math.min(203,v+dt*(held('brake')?-230:held('gas')?108:-42)));
+ let prev=angle(x);x+=v*dt;
+ if(!air&&prev>.12&&angle(x)<prev-.02&&v>45){air=true;vy=v*Math.tan(prev);spin=0}
+ if(air){vy-=295*dt;y+=vy*dt;spin+=(lean*10-a*4-spin*3)*dt;a+=spin*dt;
+ if(y<=terrain(x)&&vy<0){air=false;y=terrain(x);if(Math.abs(a-angle(x))>1.16){state='crash';v=0;return}toast='SNYGGT HOPP!';flash=.65}}
+ if(!air){y=terrain(x);a+=(angle(x)+lean*.23-a)*dt*18}
+ for(let s of stars)if(!s.got&&Math.hypot(s.p-x,s.h-y-13)<23){s.got=true;score++}
+ if(x>=end){state='done';v=0}
+}
+function r(u,w,b,h,k){g.fillStyle=k;g.fillRect(Math.round(u),Math.round(w),b,h)}
+function text(str,u,w,k='white'){g.fillStyle=k;g.font='bold 9px monospace';g.textAlign='center';g.fillText(str,Math.round(u),Math.round(w))}
+function line(u,w,b,h,k,n=2){g.strokeStyle=k;g.lineWidth=n;g.beginPath();g.moveTo(u,w);g.lineTo(b,h);g.stroke()}
+function sky(){
+ let grad=g.createLinearGradient(0,0,0,Y);['#100f37','#392268','#a63c92','#ff6378','#ffb066'].forEach((k,i)=>grad.addColorStop(i/4,k));r(0,0,W,H,grad);
+ for(let i=0;i<85;i++)r((i*137+W-x*.012)%W,(i*i*17)%(Y*.6),i%7?1:2,1,i%4?'#efb1fd':'white');
+ let R=Math.min(46,Y*.22);for(let j=-Math.floor(R);j<R;j++){let l=Math.sqrt(R*R-j*j);if(j<0||j%6<4)r(W*.74-l,Y*.57+j,Math.ceil(l*2),1,j<0?'#fff39b':'#ffb650')}
+ for(let f=1;f<=2;f++)for(let i=0;i<W;i+=3){let q=i+x*f*.1,h=Y*(.16+.056*f+.055*Math.sin(q*.043)+.044*Math.sin(q*.092+f)+.03*Math.sin(q*.013));r(i,Y-h,3,Math.ceil(h)+2,f===1?'#45235e':'#271d4c')}
+ for(let i=0;i< W+24;i+=18){let q=i+Math.floor(x*.23/18)*18,u=i-x*.23%18,h=14+Math.floor((1+Math.sin(q*7))*Y*.065);r(u,Y-h,17,h+3,'#151430');for(let z=4;z<h;z+=6)r(u+3,Y-h+z,9,1,z%4?'#763886':'#f17191')}
+}
+function charlie(u,w,big,i){
+ g.save();g.translate(Math.round(u),Math.round(w));let wave=Math.sin(t*7+i);g.scale(big?1.5:1,big?1.5:1);g.translate(0,-Math.max(0,Math.round(wave*3)));
+ for(let s of [-1,1]){r(s*3-2,-12,5,12,'#080b19');r(s*3-2,-3,6,2,'#414057');g.save();g.translate(s*6,-20);g.rotate(-s*(1.55+wave*.95));r(-2,0,4,4,'#ffb388');r(-3,3,6,10,'#161525');r(-3,3,2,10,'#515064');g.restore()}
+ r(-6,-23,12,13,'#242a3b');r(-5,-18,10,7,'#007684');r(-4,-17,2,5,'#18aec0');r(-6,-11,12,2,'#b67e53');
+ r(-9,-34,18,12,'#08091c');r(-8,-33,16,10,'#454153');r(-8,-33,16,1,'#a29bab');r(-7,-31,4,5,'#080816');r(3,-31,4,5,'#080816');r(-3,-27,6,3,'#120e20');r(-2,-25,4,1,'#d58d72');
+ if(big){r(-22,-47,44,10,dark);text('CHARLIE',0,-39,mint)}g.restore()
+}
+function bike(){
+ g.save();g.translate(Math.round(x-X),Math.round(Y-y-8));g.rotate(-a);
+ for(let s of [-13,13]){for(let [n,k] of [[8,'#080719'],[6,'#a8b2df'],[5,dark],[2,gold]]){g.fillStyle=k;g.beginPath();g.arc(s,0,n,0,7);g.fill()}line(s,0,s+5*Math.cos(x/7),5*Math.sin(x/7),'#fff',1)}
+ line(-13,0,0,-2,'#e25731',4);line(-13,0,-6,-10,gold);line(13,0,8,-14,'#eeeeff',3);r(-9,-8,14,9,dark);r(-7,-6,9,5,'#8e82aa');r(-16,-11,23,4,'#ff484c');r(-17,-12,13,2,gold);r(-2,-13,10,5,'#ff8b38');r(8,-13,5,4,'#ffff94');
+ line(-5,-13,1,-7,'#42cef6',4);line(1,-7,-4,-3,'#4279dc',4);line(-5,-12,0,-21,mint,7);line(0,-20,9,-14,'#fffada',3);r(-4,-30,12,10,dark);r(-3,-31,10,3,'white');r(-4,-28,12,7,'#ff474a');r(0,-28,9,5,dark);r(1,-27,7,2,mint);r(-4,-23,4,2,gold);g.restore()
+}
+function draw(){
+ W=c.width;H=c.height;X=x-W*.265;Y=Math.round(H*.76+Math.max(0,y-H*.26));sky();
+ for(let p of [145,...ramps.map(z=>z+166),end-45])if(p-X>-80&&p-X<W+80){
+ let u=p-X;r(u-44,Y-13,88,13,'#493073');for(let i=-1;i<=1;i++)charlie(u+i*28,Y-13,i===0,p+i);r(u-46,Y-14,92,3,mint);for(let j=0;j<7;j++)r(u-43+j*13,Y-10,6,7,'#fa5086')}
+ for(let p of [0,end]){let u=p-X+(p?0:-35);r(u,Y-66,3,66,'white');for(let i=0;i<6;i++)for(let j=0;j<4;j++)r(u+3+i*5,Y-66+j*5,5,5,(i+j)%2?dark:'white')}
+ for(let i=0;i<W;i++){let p=X+i,h=Math.round(terrain(p)),w=Y-h;r(i,w,1,H,dark);r(i,w,1,2,mint);r(i,w+2,1,7,'#4c4383');if(Math.floor(p/8)%2)r(i,w+4,1,2,'#aaa7d6');r(i,w+9,1,2,'#fe488a');if(h>0&&Math.floor(p/7)%2)r(i,w+12,1,h,'#332258')}
+ for(let i=0;i<4;i++)r(0,Y+18+i*i*7,W,1,'#352157');
+ for(let s of stars)if(!s.got){let u=s.p-X,w=Y-s.h+Math.sin(t*4+s.p)*2;for(let j=-6;j<=6;j++){let l=Math.floor(6/(Math.abs(j)+1));r(u-l,w+j,2*l+1,1,gold)}r(u-1,w-1,3,3,'white')}
+ bike();if(state==='ready'){r(x-X-16,Y-55,32,12,dark);text('OLLE',x-X,Y-46,gold)}
+ if(state==='done'||state==='crash'){r(W/2-85,H/2-30,170,54,dark);text(state==='done'?'MÅL!  '+score+' / 18 STJÄRNOR':'OJ! OLLE VÄLTE',W/2,H/2-10,gold);text(state==='done'?time.toFixed(1)+' SEKUNDER':'LUTA MINDRE I LUFTEN',W/2,H/2+6,mint)}
+ $('speed').textContent=Math.round(v*.36)+' km/h';$('dist').textContent=Math.min(330,Math.floor(x/10))+' m';$('bar').style.width=Math.min(100,x/end*100)+'%';$('score').textContent='★ '+score;
+ $('note').textContent=state==='ready'?'Håll GAS för att starta':state!=='go'?'Tryck GAS för att köra igen':flash>0?toast:air?'BAK / FRAM styr lutningen':'Samla stjärnor på väg mot 330 m'
+}
+function resize(){let z=Math.min(c.clientWidth/282,c.clientHeight/196);c.width=Math.round(c.clientWidth/z);c.height=Math.round(c.clientHeight/z)}
+onresize=resize;resize();reset();let prev=0;
+function loop(now){let dt=Math.min(.06,(now-prev)/1000);prev=now;while(dt>0){let d=Math.min(dt,1/120);step(d);dt-=d}draw();requestAnimationFrame(loop)}requestAnimationFrame(loop)
 </script></html>
