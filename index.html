@@ -15,7 +15,7 @@ h1{margin:0;font:italic 1000 min(21vw,14vh)/1 Arial,sans-serif;letter-spacing:-.
 strong{display:inline-block;background:#241442;padding:4px 12px;letter-spacing:4px;color:#67fff3;transform:skew(-10deg);margin-top:9px}
 @media(max-height:500px){#title{top:22%;text-align:left;padding-left:6%}strong{font-size:10px}nav{padding:6px 12px 10px}#note{bottom:2%}}
 </style>
-<main><canvas></canvas><header><span id="speed">0 km/h</span><div id="track"><div id="bar"></div></div><span id="dist"></span><span id="score">★ 0</span><button id="reset" aria-label="Börja om">↻</button></header>
+<main><canvas></canvas><header><span id="speed">0 km/h</span><div id="track"><div id="bar"></div></div><span id="dist"></span><span id="hits" style="color:#afff59"></span><span id="score">★ 0</span><button id="reset" aria-label="Börja om">↻</button></header>
 <div id="title"><h1>OLLE</h1><strong>RAMP RALLY</strong></div><div id="note"></div></main>
 <nav><button id="front">↶ BAK</button><button id="back">↷ FRAM</button><button id="brake">BROMS</button><button id="gas">GAS »</button></nav>
 <script>
@@ -24,8 +24,8 @@ let W,H,X,Y,x,y,v,vy,a,air,t=0,state,score,time,spin,toast,flash;
 const ramps=[340,835,1350,1840,2340,2840],end=3300;
 function terrain(p){for(let i=0;i<ramps.length;i++){let d=p-ramps[i],h=[40,55,47,63,50,60][i];if(d>=-100&&d<105)return h*Math.min(1+d/100,1-d/105)}return 0}
 let angle=p=>Math.atan((terrain(p+3)-terrain(p-3))/6);
-let stars=[],keys=new Map(),held=id=>[...keys.values()].includes(id);
-function reset(){keys.clear();x=y=v=vy=a=score=time=spin=flash=0;air=false;state='ready';stars=ramps.flatMap((p,i)=>[0,1,2].map(j=>({p:p+14+42*j,h:terrain(p)+[8,19,i===3?14:0][j]+14,got:false})));$('title').hidden=false;buttons()}
+let zombies=[],hits=0,stars=[],keys=new Map(),held=id=>[...keys.values()].includes(id);
+function reset(){hits=0;zombies=[72,218,602,736,1090,1225,1610,1720,2100,2220,2600,2720,3110,3200].map(p=>({p,hit:null}));keys.clear();x=y=v=vy=a=score=time=spin=flash=0;air=false;state='ready';stars=ramps.flatMap((p,i)=>[0,1,2].map(j=>({p:p+14+42*j,h:terrain(p)+[8,19,i===3?14:0][j]+14,got:false})));$('title').hidden=false;buttons()}
 function buttons(){for(let b of document.querySelectorAll('nav button'))b.classList.toggle('down',held(b.id))}
 function press(k,id){if(state==='done'||state==='crash'){if(id!=='gas')return;reset()}keys.set(k,id);if(id==='gas'){state='go';$('title').hidden=true}buttons()}
 function release(k){keys.delete(k);buttons()}
@@ -42,6 +42,8 @@ function step(dt){
  if(air){vy-=295*dt;y+=vy*dt;spin+=(lean*10-a*4-spin*3)*dt;a+=spin*dt;
  if(y<=terrain(x)&&vy<0){air=false;y=terrain(x);if(Math.abs(a-angle(x))>1.16){state='crash';v=0;return}toast='SNYGGT HOPP!';flash=.65}}
  if(!air){y=terrain(x);a+=(angle(x)+lean*.23-a)*dt*18}
+ for(let z of zombies)if(z.hit===null&&Math.abs(z.p-x)<25&&y<terrain(z.p)+27){
+ z.hit=t;hits++;toast='+1 ZOMBIE!';flash=.38}
  for(let s of stars)if(!s.got&&Math.hypot(s.p-x,s.h-y-13)<23){s.got=true;score++}
  if(x>=end){state='done';v=0}
 }
@@ -62,11 +64,28 @@ function charlie(u,w,big,i){
  r(-9,-34,18,12,'#08091c');r(-8,-33,16,10,'#454153');r(-8,-33,16,1,'#a29bab');r(-7,-31,4,5,'#080816');r(3,-31,4,5,'#080816');r(-3,-27,6,3,'#120e20');r(-2,-25,4,1,'#d58d72');
  if(big){r(-22,-47,44,10,dark);text('CHARLIE',0,-39,mint)}g.restore()
 }
+function pirate(z){
+ let d=z.hit===null?0:t-z.hit,u=z.p-X;
+ if(d>.64||u<-85||u>W+30)return;
+ g.save();g.translate(Math.round(u+78*d),Math.round(Y-terrain(z.p)-20-245*d+356*d*d));
+ if(z.hit!==null){g.rotate(10*d);g.globalAlpha=Math.min(1,(.64-d)*5)}
+ let skin='#91bd87',cloth='#84a914',boot='#813e27',bob=Math.round(Math.sin(6*t+u*.02));
+ for(let k of [-1,1]){let l=k*(5+bob);r(l-2,7,5,11,skin);r(l-4,10,7,8,boot);r(l-6,16,10,4,dark);r(l-5,16,8,2,'#b06736')}
+ g.translate(0,bob);r(-6,-5,15,15,dark);r(-5,-4,7,10,'#f8deb4');r(-6,4,16,3,boot);r(-3,4,4,3,gold);
+ for(let i of [0,1]){let h=i*5;r(-14+h,-2+h,14,4,'#ead2a5');r(-17+h,-3+h,6,6,skin);r(-25+h,-3+h,9,4,'#54516c');r(-25+h,-3+h,8,1,'#eeeafa');r(-26+h,-4+h,2,6,dark)}
+ r(-10,-19,18,16,dark);r(-11,-15,18,11,skin);r(-9,-5,10,4,'#56233a');r(-7,-1,5,2,'#56233a');
+ r(-11,-10,9,4,dark);r(-9,-10,2,2,gold);r(-4,-8,2,2,'white');r(-12,-16,6,6,dark);
+ r(-4,-17,8,8,dark);r(-3,-16,6,6,'#fff7b2');r(-2,-14,2,2,dark);r(5,-11,3,4,gold);
+ r(-7,-23,12,4,'#527510');r(-11,-20,20,4,cloth);r(-8,-21,10,2,'#c0df39');r(7,-18,6,4,cloth);r(11,-16,5,3,'#628b16');g.restore();
+ if(z.hit!==null){for(let i=0;i<9;i++)r(u+Math.cos(i*7)*d*82,Y-18-d*(55+i*14)+d*d*170,3,3,i%2?mint:gold);text('+1',u,Y-42-d*58,gold)}
+}
 function bike(){
  g.save();g.translate(Math.round(x-X),Math.round(Y-y-8));g.rotate(-a);
  for(let s of [-13,13]){for(let [n,k] of [[8,'#080719'],[6,'#a8b2df'],[5,dark],[2,gold]]){g.fillStyle=k;g.beginPath();g.arc(s,0,n,0,7);g.fill()}line(s,0,s+5*Math.cos(x/7),5*Math.sin(x/7),'#fff',1)}
  line(-13,0,0,-2,'#e25731',4);line(-13,0,-6,-10,gold);line(13,0,8,-14,'#eeeeff',3);r(-9,-8,14,9,dark);r(-7,-6,9,5,'#8e82aa');r(-16,-11,23,4,'#ff484c');r(-17,-12,13,2,gold);r(-2,-13,10,5,'#ff8b38');r(8,-13,5,4,'#ffff94');
- line(-5,-13,1,-7,'#42cef6',4);line(1,-7,-4,-3,'#4279dc',4);line(-5,-12,0,-21,mint,7);line(0,-20,9,-14,'#fffada',3);r(-4,-30,12,10,dark);r(-3,-31,10,3,'white');r(-4,-28,12,7,'#ff474a');r(0,-28,9,5,dark);r(1,-27,7,2,mint);r(-4,-23,4,2,gold);g.restore()
+ line(-5,-13,1,-7,'#42cef6',4);line(1,-7,-4,-3,'#4279dc',4);line(-5,-12,0,-21,mint,7);line(0,-20,9,-14,'#fffada',3);r(-4,-30,12,10,dark);r(-3,-31,10,3,'white');r(-4,-28,12,7,'#ff474a');r(0,-28,9,5,dark);r(1,-27,7,2,mint);r(-4,-23,4,2,gold);
+ r(-15,-12,24,10,'#ff553a');r(-14,-11,22,8,dark);
+ g.fillStyle='#fff5b0';g.textAlign='center';g.font='bold 9px monospace';g.fillText('Olle',-3,-4,21);g.restore()
 }
 function draw(){
  W=c.width;H=c.height;X=x-W*.265;Y=Math.round(H*.76+Math.max(0,y-H*.26));sky();
@@ -76,10 +95,11 @@ function draw(){
  for(let i=0;i<W;i++){let p=X+i,h=Math.round(terrain(p)),w=Y-h;r(i,w,1,H,dark);r(i,w,1,2,mint);r(i,w+2,1,7,'#4c4383');if(Math.floor(p/8)%2)r(i,w+4,1,2,'#aaa7d6');r(i,w+9,1,2,'#fe488a');if(h>0&&Math.floor(p/7)%2)r(i,w+12,1,h,'#332258')}
  for(let i=0;i<4;i++)r(0,Y+18+i*i*7,W,1,'#352157');
  for(let s of stars)if(!s.got){let u=s.p-X,w=Y-s.h+Math.sin(t*4+s.p)*2;for(let j=-6;j<=6;j++){let l=Math.floor(6/(Math.abs(j)+1));r(u-l,w+j,2*l+1,1,gold)}r(u-1,w-1,3,3,'white')}
- bike();if(state==='ready'){r(x-X-16,Y-55,32,12,dark);text('OLLE',x-X,Y-46,gold)}
- if(state==='done'||state==='crash'){r(W/2-85,H/2-30,170,54,dark);text(state==='done'?'MÅL!  '+score+' / 18 STJÄRNOR':'OJ! OLLE VÄLTE',W/2,H/2-10,gold);text(state==='done'?time.toFixed(1)+' SEKUNDER':'LUTA MINDRE I LUFTEN',W/2,H/2+6,mint)}
+ for(let z of zombies)pirate(z);bike();if(state==='ready'){r(x-X-16,Y-55,32,12,dark);text('OLLE',x-X,Y-46,gold)}
+ if(state==='done'||state==='crash'){r(W/2-85,H/2-30,170,54,dark);text(state==='done'?'MÅL!  '+score+' / 18 STJÄRNOR':'OJ! OLLE VÄLTE',W/2,H/2-10,gold);text(state==='done'?hits+'/14 ZOMBIER   '+time.toFixed(1)+' s':'LUTA MINDRE I LUFTEN',W/2,H/2+6,mint)}
+ $('hits').textContent='☠ '+hits+'/'+zombies.length;
  $('speed').textContent=Math.round(v*.36)+' km/h';$('dist').textContent=Math.min(330,Math.floor(x/10))+' m';$('bar').style.width=Math.min(100,x/end*100)+'%';$('score').textContent='★ '+score;
- $('note').textContent=state==='ready'?'Håll GAS för att starta':state!=='go'?'Tryck GAS för att köra igen':flash>0?toast:air?'BAK / FRAM styr lutningen':'Samla stjärnor på väg mot 330 m'
+ $('note').textContent=state==='ready'?'Håll GAS • Kör på 14 zombier':state!=='go'?'Tryck GAS för att köra igen':flash>0?toast:air?'BAK / FRAM styr lutningen':'Kör på zombierna!'
 }
 function resize(){let z=Math.min(c.clientWidth/282,c.clientHeight/196);c.width=Math.round(c.clientWidth/z);c.height=Math.round(c.clientHeight/z)}
 onresize=resize;resize();reset();let prev=0;
