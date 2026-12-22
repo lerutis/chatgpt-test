@@ -1,4 +1,4 @@
-<!doctype html><html lang="sv"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover"><title>Olle • Ramp Rally</title>
+<!doctype html><html lang="sv"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover"><title>Olle • Ramp Rally – Zombiehopp</title>
 <style>
 *{box-sizing:border-box;touch-action:none;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
 body{margin:0;background:#0b0820;color:white;font:bold 16px monospace;display:grid;grid-template-rows:1fr auto;height:100dvh;overflow:hidden}
@@ -24,8 +24,10 @@ let W,H,X,Y,x,y,v,vy,a,air,t=0,state,score,time,spin,toast,flash;
 const ramps=[340,835,1350,1840,2340,2840],end=3300;
 function terrain(p){for(let i=0;i<ramps.length;i++){let d=p-ramps[i],h=[40,55,47,63,50,60][i];if(d>=-100&&d<105)return h*Math.min(1+d/100,1-d/105)}return 0}
 let angle=p=>Math.atan((terrain(p+3)-terrain(p-3))/6);
+let shot,cleared,blocked;
+const blocks=ramps.map((p,i)=>({p:p+70,h:[13,21,16,24,18,22][i]}));
 let zombies=[],hits=0,stars=[],keys=new Map(),held=id=>[...keys.values()].includes(id);
-function reset(){hits=0;zombies=[72,218,602,736,1090,1225,1610,1720,2100,2220,2600,2720,3110,3200].map(p=>({p,hit:null}));keys.clear();x=y=v=vy=a=score=time=spin=flash=0;air=false;state='ready';stars=ramps.flatMap((p,i)=>[0,1,2].map(j=>({p:p+14+42*j,h:terrain(p)+[8,19,i===3?14:0][j]+14,got:false})));$('title').hidden=false;buttons()}
+function reset(){shot=null;cleared=0;blocked=false;hits=0;zombies=[72,218,602,736,1090,1225,1610,1720,2100,2220,2600,2720,3110,3200].map(p=>({p,hit:null}));keys.clear();x=y=v=vy=a=score=time=spin=flash=0;air=false;state='ready';stars=ramps.flatMap((p,i)=>[0,1,2].map(j=>({p:p+14+42*j,h:terrain(p)+[8,19,i===3?14:0][j]+14,got:false})));$('title').hidden=false;buttons()}
 function buttons(){for(let b of document.querySelectorAll('nav button'))b.classList.toggle('down',held(b.id))}
 function press(k,id){if(state==='done'||state==='crash'){if(id!=='gas')return;reset()}keys.set(k,id);if(id==='gas'){state='go';$('title').hidden=true}buttons()}
 function release(k){keys.delete(k);buttons()}
@@ -42,8 +44,15 @@ function step(dt){
  if(air){vy-=295*dt;y+=vy*dt;spin+=(lean*10-a*4-spin*3)*dt;a+=spin*dt;
  if(y<=terrain(x)&&vy<0){air=false;y=terrain(x);if(Math.abs(a-angle(x))>1.16){state='crash';v=0;return}toast='SNYGGT HOPP!';flash=.65}}
  if(!air){y=terrain(x);a+=(angle(x)+lean*.23-a)*dt*18}
- for(let z of zombies)if(z.hit===null&&Math.abs(z.p-x)<25&&y<terrain(z.p)+27){
- z.hit=t;hits++;toast='+1 ZOMBIE!';flash=.38}
+ for(let b of blocks){
+ if(Math.abs(x-b.p)<23&&y<terrain(b.p)+b.h-1){state='crash';v=0;blocked=true;return}
+ }
+ cleared=blocks.filter(b=>x>b.p+23).length;
+ for(let z of zombies)if(z.hit===null&&state==='go'){
+ let gap=z.p-x,shoot=v>0&&gap>25&&gap<=90&&Math.abs(y-terrain(z.p))<24&&(!shot||t-shot.at>.45);
+ if(!shoot&&!(Math.abs(gap)<25&&y<terrain(z.p)+27))continue;
+ if(shoot)shot={at:t,p:z.p,h:terrain(z.p)+19};
+ z.hit=t;hits++;toast=shoot?'PANG! +1':'+1 ZOMBIE!';flash=.38}
  for(let s of stars)if(!s.got&&Math.hypot(s.p-x,s.h-y-13)<23){s.got=true;score++}
  if(x>=end){state='done';v=0}
 }
@@ -79,13 +88,31 @@ function pirate(z){
  r(-7,-23,12,4,'#527510');r(-11,-20,20,4,cloth);r(-8,-21,10,2,'#c0df39');r(7,-18,6,4,cloth);r(11,-16,5,3,'#628b16');g.restore();
  if(z.hit!==null){for(let i=0;i<9;i++)r(u+Math.cos(i*7)*d*82,Y-18-d*(55+i*14)+d*d*170,3,3,i%2?mint:gold);text('+1',u,Y-42-d*58,gold)}
 }
+function obstacle(b,i){
+ let u=b.p-X,w=Y-terrain(b.p);
+ if(u<-30||u>W+30)return;
+ g.save();g.translate(Math.round(u),Math.round(w));
+ r(-13,-3,26,5,dark);
+ if(i%2){r(-9,-b.h,4,b.h,dark);r(5,-b.h,4,b.h,dark);
+ r(-13,-b.h,26,11,'#ff432f');for(let j=-12;j<=6;j+=9)line(j,-b.h+9,j+5,-b.h+1,'#fff1c8',4);
+ r(-10,-b.h-4,5,4,gold);r(5,-b.h-4,5,4,gold)}
+ else{r(-11,-b.h,22,b.h,'#612541');r(-10,1-b.h,20,b.h-2,'#ff923f');r(-8,3-b.h,16,b.h-6,'#a64429');line(-8,-3,8,3-b.h,gold);line(8,-3,-8,3-b.h,gold)}
+ g.restore()
+}
 function bike(){
  g.save();g.translate(Math.round(x-X),Math.round(Y-y-8));g.rotate(-a);
  for(let s of [-13,13]){for(let [n,k] of [[8,'#080719'],[6,'#a8b2df'],[5,dark],[2,gold]]){g.fillStyle=k;g.beginPath();g.arc(s,0,n,0,7);g.fill()}line(s,0,s+5*Math.cos(x/7),5*Math.sin(x/7),'#fff',1)}
  line(-13,0,0,-2,'#e25731',4);line(-13,0,-6,-10,gold);line(13,0,8,-14,'#eeeeff',3);r(-9,-8,14,9,dark);r(-7,-6,9,5,'#8e82aa');r(-16,-11,23,4,'#ff484c');r(-17,-12,13,2,gold);r(-2,-13,10,5,'#ff8b38');r(8,-13,5,4,'#ffff94');
  line(-5,-13,1,-7,'#42cef6',4);line(1,-7,-4,-3,'#4279dc',4);line(-5,-12,0,-21,mint,7);line(0,-20,9,-14,'#fffada',3);r(-4,-30,12,10,dark);r(-3,-31,10,3,'white');r(-4,-28,12,7,'#ff474a');r(0,-28,9,5,dark);r(1,-27,7,2,mint);r(-4,-23,4,2,gold);
  r(-15,-12,24,10,'#ff553a');r(-14,-11,22,8,dark);
- g.fillStyle='#fff5b0';g.textAlign='center';g.font='bold 9px monospace';g.fillText('Olle',-3,-4,21);g.restore()
+ g.fillStyle='#fff5b0';g.textAlign='center';g.font='bold 9px monospace';g.fillText('Olle',-3,-4,21);
+ r(8,-18,20,6,dark);r(10,-17,17,2,'#c7d9ee');r(14,-14,9,3,'#ec8027');r(26,-19,3,7,'#41405c');r(22,-19,2,2,gold);
+ g.restore();
+ if(shot&&t-shot.at<.15){
+ let u=x-X+26*Math.cos(a)-15*Math.sin(a),w=Y-y-8-26*Math.sin(a)-15*Math.cos(a);
+ for(let j of [-1,0,1])line(u,w,shot.p-X,Y-shot.h+j*6,j?gold:'white',1);
+ r(u-3,w-3,9,7,'#ff8032');r(u,w-2,10,4,'#ffffac')
+ }
 }
 function draw(){
  W=c.width;H=c.height;X=x-W*.265;Y=Math.round(H*.76+Math.max(0,y-H*.26));sky();
@@ -95,11 +122,11 @@ function draw(){
  for(let i=0;i<W;i++){let p=X+i,h=Math.round(terrain(p)),w=Y-h;r(i,w,1,H,dark);r(i,w,1,2,mint);r(i,w+2,1,7,'#4c4383');if(Math.floor(p/8)%2)r(i,w+4,1,2,'#aaa7d6');r(i,w+9,1,2,'#fe488a');if(h>0&&Math.floor(p/7)%2)r(i,w+12,1,h,'#332258')}
  for(let i=0;i<4;i++)r(0,Y+18+i*i*7,W,1,'#352157');
  for(let s of stars)if(!s.got){let u=s.p-X,w=Y-s.h+Math.sin(t*4+s.p)*2;for(let j=-6;j<=6;j++){let l=Math.floor(6/(Math.abs(j)+1));r(u-l,w+j,2*l+1,1,gold)}r(u-1,w-1,3,3,'white')}
- for(let z of zombies)pirate(z);bike();if(state==='ready'){r(x-X-16,Y-55,32,12,dark);text('OLLE',x-X,Y-46,gold)}
- if(state==='done'||state==='crash'){r(W/2-85,H/2-30,170,54,dark);text(state==='done'?'MÅL!  '+score+' / 18 STJÄRNOR':'OJ! OLLE VÄLTE',W/2,H/2-10,gold);text(state==='done'?hits+'/14 ZOMBIER   '+time.toFixed(1)+' s':'LUTA MINDRE I LUFTEN',W/2,H/2+6,mint)}
+ blocks.forEach(obstacle);for(let z of zombies)pirate(z);bike();if(state==='ready'){r(x-X-16,Y-55,32,12,dark);text('OLLE',x-X,Y-46,gold)}
+ if(state==='done'||state==='crash'){r(W/2-85,H/2-30,170,54,dark);text(state==='done'?'MÅL!  '+score+' / 18 STJÄRNOR':blocked?'HINDER!':'OJ! OLLE VÄLTE',W/2,H/2-10,gold);text(state==='done'?hits+'/14 ZOMBIER   '+time.toFixed(1)+' s':blocked?'TA MER FART FÖRE RAMPEN':'LUTA MINDRE I LUFTEN',W/2,H/2+6,mint)}
  $('hits').textContent='☠ '+hits+'/'+zombies.length;
  $('speed').textContent=Math.round(v*.36)+' km/h';$('dist').textContent=Math.min(330,Math.floor(x/10))+' m';$('bar').style.width=Math.min(100,x/end*100)+'%';$('score').textContent='★ '+score;
- $('note').textContent=state==='ready'?'Håll GAS • Kör på 14 zombier':state!=='go'?'Tryck GAS för att köra igen':flash>0?toast:air?'BAK / FRAM styr lutningen':'Kör på zombierna!'
+ $('note').textContent=state==='ready'?'Håll GAS • Olle skjuter själv':state!=='go'?'Tryck GAS för att köra igen':flash>0?toast:air?'BAK / FRAM styr lutningen':'Hinder '+cleared+'/6 • Ta fart före hoppet'
 }
 function resize(){let z=Math.min(c.clientWidth/282,c.clientHeight/196);c.width=Math.round(c.clientWidth/z);c.height=Math.round(c.clientHeight/z)}
 onresize=resize;resize();reset();let prev=0;
