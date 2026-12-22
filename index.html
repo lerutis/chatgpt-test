@@ -1,4 +1,4 @@
-<!doctype html><html lang="sv"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover"><title>Olle • Tre hjärtan</title>
+<!doctype html><html lang="sv"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover"><title>Olle • Turboramper</title>
 <style>
 *{box-sizing:border-box;touch-action:none;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
 body{margin:0;background:#0b0820;color:white;font:bold 16px monospace;display:grid;grid-template-rows:1fr auto;height:100dvh;overflow:hidden}
@@ -28,6 +28,30 @@ const worlds=['Solnedgång','Isdalen','Giftstaden','Lavastormen'];
 const skies=[['#100f37','#392268','#a63c92','#ff6378','#ffb066'],['#080c38','#143577','#1477bb','#47cbff','#ebffff'],['#140a34','#33235d','#06645b','#23c37a','#dcff64'],['#140521','#460e41','#aa1534','#ff5127','#ffdb62']];
 let level,auto,entry;
 const heights=ramps.map((p,i)=>[40,55,47,63,50,60][i%6]);
+const boosts=ramps.flatMap((p,i)=>i%3===1?[]:[p+126]);
+function rampHeight(start,u){
+ let base=terrain(start),top=Math.max(base,terrain(start+65))+43;
+ return base+(top-base)*u/65
+}
+function fly(start){
+ let u=x-start;
+ if(u<65){y=rampHeight(start,u);a=Math.atan((rampHeight(start,65)-terrain(start))/65);return}
+ let f=(u-65)/107;
+ y=rampHeight(start,65)*(1-f)+terrain(start+172)*f+344*f*(1-f);
+ a=.75-1.42*f
+}
+function drawRamp(p){
+ let u=p-X;if(u<-70||u>W)return;
+ for(let j=0;j<=65;j++){
+ let top=Y-rampHeight(p,j),h=Math.max(2,Math.ceil(Y-terrain(p+j)-top)+2);
+ r(u+j,top,1,h,j%16<3?'#ac4968':'#3e204b');
+ r(u+j,top,1,7,j%12<6?gold:dark);r(u+j,top-2,1,2,'#fff7b4')
+ }
+ for(let j=31;j<=57;j+=13){
+ let w=Y-rampHeight(p,j)+14;
+ line(u+j-5,w,u+j+2,w-5,gold,3);line(u+j+2,w-5,u+j+2,w+3,gold,3)
+ }
+}
 function terrain(p){
  if(p<=0||p>=end-125)return 0;
  let d=(p+125)%750-375;
@@ -61,7 +85,7 @@ const upcoming=()=>!guard&&!guards.some(b=>b.hp&&b.stop<targets[cursor])&&!boss&
 let zombies=[],hits=0,stars=[],keys=new Map(),held=id=>[...keys.values()].includes(id);
 function reset(){hearts=3;hurt=-10;guard=null;guards=["SKROTKÄFT","ISJÄTTEN","GIFTGADD","GLÖDHORN"].map((name,i)=>({name,i,stop:1140+i*span,p:1255+i*span,hp:5+i*2,max:5+i*2,last:-5}));trigger=false;cursor=0;jump=queued=failed=boss=dead=false;hp=20;clock=0;evade=-10;blast=-1;level=0;entry=-10;auto=null;shot=null;cleared=0;blocked=false;hits=0;zombies=[72,...ramps.flatMap((p,i)=>i<3?[p-120]:i<6?[p-120,p+263]:i<9?[p-120,p+253,p+391]:[p-120,p+225,p+338,p+409])].map(p=>({p,hit:null}));keys.clear();x=y=v=vy=a=score=time=spin=flash=0;air=false;state='ready';stars=ramps.flatMap((p,i)=>[0,1,2].map(j=>({p:p+38*j,h:terrain(p+38*j)+[128,116,85][j],got:false})));$('title').hidden=false;buttons();saveLevel()}
 function buttons(){for(let b of document.querySelectorAll('nav button'))b.classList.toggle('down',held(b.id))}
-function press(k,id){if(state==='done'||state==='crash'){if(id!=='gas')return;if(dead)retry();else if(state==='crash'&&blocked){x=targets[cursor]-225;air=blocked=jump=queued=false;y=vy=v=spin=a=0;shot=null;flash=0}else reset()}if(id==='jump'&&state==='go'&&!boss){
+function press(k,id){if(state==='done'||state==='crash'){if(id!=='gas')return;if(dead)retry();else if(state==='crash'&&blocked){x=targets[cursor]-225;if(boosts.some(p=>x>=p&&x<p+172))x=targets[cursor]-246;air=blocked=jump=queued=false;y=vy=v=spin=a=0;shot=null;flash=0}else reset()}if(id==='jump'&&state==='go'&&!boss){
  let p=upcoming();if(p)queued=p
 }if(id==='fire'){trigger=true;shot=null;blast=-1}keys.set(k,id);if(id==='gas'){state='go';$('title').hidden=true}buttons()}
 function release(k){keys.delete(k);buttons()}
@@ -93,13 +117,15 @@ function step(dt){
  let gate=guards.find(b=>b.hp>0&&x>=b.stop);
  if(gate){guard=gate;attack=t+4.5;x=gate.stop;v=a=0;y=terrain(x);queued=false;shot=null;return}
  let next=Math.min(3,Math.floor(x/span));if(next!==level){level=next;entry=t;saveLevel()}
- if(queued&&x>=queued-125){jump=queued;launch=x;queued=false;air=true;spin=0}
- if(jump){
+ let ramp=boosts.find(p=>x>=p&&x<p+172);
+ if(queued&&!ramp&&x>=queued-125){jump=queued;launch=x;queued=false;air=true;spin=0}
+ if(ramp){fly(ramp);air=true}
+ else if(jump){
  let z=(x-launch)/(jump+122-launch);
  y=terrain(x)+Math.max(0,480*z*(1-z));a=.55*(1-2*z)+lean*.15;
  if(z>=1){jump=false;air=false;y=terrain(x);a=vy=0;cursor++;toast='SNYGGT HOPP!';flash=.33}
  }else{
- y=terrain(x);a+=(angle(x)+lean*.23-a)*dt*18;
+ air=false;y=terrain(x);a+=(angle(x)+lean*.23-a)*dt*18;
  if(targets[cursor]-x<54){blocked=true;damage();state='crash';v=0;return}
  }
  cleared=blocks.filter(b=>x>b.p+23).length;
@@ -239,7 +265,7 @@ function draw(){
  r(u-22,Y-43,3,43,dark);r(u-40,Y-46,40,15,gold);text('HOPPA',u-20,Y-35,dark);g.restore()
  }
  if(boss&&hp>0)monster();
- blocks.forEach(obstacle);for(let z of zombies)pirate(z);guards.forEach(sentry);bike();if(state==='ready'){r(x-X-16,Y-55,32,12,dark);text('OLLE',x-X,Y-46,gold)}
+ boosts.forEach(drawRamp);blocks.forEach(obstacle);for(let z of zombies)pirate(z);guards.forEach(sentry);bike();if(state==='ready'){r(x-X-16,Y-55,32,12,dark);text('OLLE',x-X,Y-46,gold)}
  if(state==='go'&&t-entry<2){r(W/2-77,42,154,18,dark);text('NIVÅ '+(level+1)+' • '+worlds[level].toUpperCase(),W/2,54,gold)}
  $('life').textContent='♥'.repeat(hearts)+'♡'.repeat(3-hearts);
  if(t-hurt<.32){r(0,0,W,H,'#ff224434')}
@@ -250,7 +276,7 @@ function draw(){
  if(warn){r(W/2-55,43,110,18,gold);text('↑ HOPPA NU!',W/2,55,dark)}
  $('fire').classList.toggle('alert',!!guard);
  $('jump').classList.toggle('alert',!!warn);
- $('note').textContent=state==='ready'?'Håll GAS • SKJUT • HOPPA vid hinder':dead?'Tryck GAS för tre nya hjärtan':state!=='go'?'Tryck GAS för att köra igen':guard?'Vägen är spärrad • Håll SKJUT!':boss?'GAS för att väja • SKJUT för att träffa':warn?'⚠ TRYCK HOPPA NU!':queued?'HOPP LADDAT!':jump?'SUPERHOPP!':flash>0?toast:worlds[level]+' • Hopp '+cursor+'/'+targets.length
+ $('note').textContent=state==='ready'?'Håll GAS • SKJUT • HOPPA vid hinder':dead?'Tryck GAS för tre nya hjärtan':state!=='go'?'Tryck GAS för att köra igen':guard?'Vägen är spärrad • Håll SKJUT!':boss?'GAS för att väja • SKJUT för att träffa':warn?'⚠ TRYCK HOPPA NU!':boosts.some(p=>x>=p&&x<p+172)?'TURBORAMP!':queued?'HOPP LADDAT!':jump?'SUPERHOPP!':flash>0?toast:worlds[level]+' • Hopp '+cursor+'/'+targets.length
 }
 function resize(){let z=Math.min(c.clientWidth/282,c.clientHeight/196);c.width=Math.round(c.clientWidth/z);c.height=Math.round(c.clientHeight/z)}
 onresize=resize;resize();reset();let prev=0;
