@@ -1,4 +1,4 @@
-<!doctype html><html lang="sv"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover"><title>Olle • Vägväktarna</title>
+<!doctype html><html lang="sv"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover"><title>Olle • Tre hjärtan</title>
 <style>
 *{box-sizing:border-box;touch-action:none;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
 body{margin:0;background:#0b0820;color:white;font:bold 16px monospace;display:grid;grid-template-rows:1fr auto;height:100dvh;overflow:hidden}
@@ -17,7 +17,7 @@ strong{display:inline-block;background:#241442;padding:4px 12px;letter-spacing:4
 #jump{background:#ffdf55;flex:1.35}#fire.alert,#jump.alert{background:white;outline:3px solid gold;color:#9e183c}#back{margin:0}nav{gap:5px}nav button{padding:0 2px;min-width:0}
 #fire{background:#ff985b;flex:1.55}#gas,#jump{flex:1.6}#brake{flex:1.35}nav{gap:4px;padding-inline:5px}nav button{font-size:clamp(10px,2.95vw,17px)}
 </style>
-<main><canvas></canvas><header><span id="level" style="color:#67fff3"></span><span id="speed">0 km/h</span><div id="track"><div id="bar"></div></div><span id="dist"></span><span id="hits" style="color:#afff59"></span><span id="score">★ 0</span><button id="reset" aria-label="Börja om">↻</button></header>
+<main><canvas></canvas><div id="life" style="position:absolute;top:56px;left:8px;color:#ff5375;background:#100c29;font:bold 17px monospace;padding:2px 4px"></div><header><span id="level" style="color:#67fff3"></span><span id="speed">0 km/h</span><div id="track"><div id="bar"></div></div><span id="dist"></span><span id="hits" style="color:#afff59"></span><span id="score">★ 0</span><button id="reset" aria-label="Börja om">↻</button></header>
 <div id="title"><h1>OLLE</h1><strong>RAMP RALLY</strong></div><div id="note"></div></main>
 <nav><button id="front">↶ BAK</button><button id="back">↷ FRAM</button><button id="brake">BROMS</button><button id="fire">SKJUT</button><button id="jump">HOPPA</button><button id="gas">GAS »</button></nav>
 <script>
@@ -41,12 +41,27 @@ const holes=ramps.filter((p,i)=>i%3===0||(i>=6&&i%3===1)).map(p=>p+334);
 const blocks=ramps.flatMap((p,i)=>[{p,h:14,n:0},...(holes.includes(p+334)?[]:[{p:p+370,h:16,n:Math.floor(i/3),flat:true}])]);
 const targets=ramps.flatMap(p=>[p,p+370]);
 let trigger=false,cursor=0,launch=0;
+let hearts=3,hurt=-10,attack=0,snapshot;
+function damage(){
+ if(t-hurt<1)return;
+ hurt=t;hearts--;
+ if(!hearts){dead=true;state='crash';v=0;trigger=false}
+}
+function saveLevel(){snapshot={level,score,hits,time}}
+function retry(){
+ let data=snapshot;reset();level=data.level;score=data.score;hits=data.hits;time=data.time;
+ x=level*span;y=terrain(x);cursor=level*6;
+ guards.slice(0,level).forEach(b=>b.hp=0);
+ for(let z of zombies)if(z.p<x)z.hit=-50;
+ for(let s of stars)if(s.p<x)s.got=true;
+ entry=t;saveLevel()
+}
 let guard=null,guards=[];
 const upcoming=()=>!guard&&!guards.some(b=>b.hp&&b.stop<targets[cursor])&&!boss&&!jump&&targets[cursor]-x<=242?targets[cursor]:null;
 let zombies=[],hits=0,stars=[],keys=new Map(),held=id=>[...keys.values()].includes(id);
-function reset(){guard=null;guards=["SKROTKÄFT","ISJÄTTEN","GIFTGADD","GLÖDHORN"].map((name,i)=>({name,i,stop:1140+i*span,p:1255+i*span,hp:5+i*2,max:5+i*2,last:-5}));trigger=false;cursor=0;jump=queued=failed=boss=dead=false;hp=20;clock=0;evade=-10;blast=-1;level=0;entry=-10;auto=null;shot=null;cleared=0;blocked=false;hits=0;zombies=[72,...ramps.flatMap((p,i)=>i<3?[p-120]:i<6?[p-120,p+263]:i<9?[p-120,p+253,p+391]:[p-120,p+225,p+338,p+409])].map(p=>({p,hit:null}));keys.clear();x=y=v=vy=a=score=time=spin=flash=0;air=false;state='ready';stars=ramps.flatMap((p,i)=>[0,1,2].map(j=>({p:p+38*j,h:terrain(p+38*j)+[128,116,85][j],got:false})));$('title').hidden=false;buttons()}
+function reset(){hearts=3;hurt=-10;guard=null;guards=["SKROTKÄFT","ISJÄTTEN","GIFTGADD","GLÖDHORN"].map((name,i)=>({name,i,stop:1140+i*span,p:1255+i*span,hp:5+i*2,max:5+i*2,last:-5}));trigger=false;cursor=0;jump=queued=failed=boss=dead=false;hp=20;clock=0;evade=-10;blast=-1;level=0;entry=-10;auto=null;shot=null;cleared=0;blocked=false;hits=0;zombies=[72,...ramps.flatMap((p,i)=>i<3?[p-120]:i<6?[p-120,p+263]:i<9?[p-120,p+253,p+391]:[p-120,p+225,p+338,p+409])].map(p=>({p,hit:null}));keys.clear();x=y=v=vy=a=score=time=spin=flash=0;air=false;state='ready';stars=ramps.flatMap((p,i)=>[0,1,2].map(j=>({p:p+38*j,h:terrain(p+38*j)+[128,116,85][j],got:false})));$('title').hidden=false;buttons();saveLevel()}
 function buttons(){for(let b of document.querySelectorAll('nav button'))b.classList.toggle('down',held(b.id))}
-function press(k,id){if(state==='done'||state==='crash'){if(id!=='gas')return;if(state==='crash'&&blocked){x=targets[cursor]-225;air=blocked=jump=queued=false;y=vy=v=spin=a=0;shot=null;flash=0}else reset()}if(id==='jump'&&state==='go'&&!boss){
+function press(k,id){if(state==='done'||state==='crash'){if(id!=='gas')return;if(dead)retry();else if(state==='crash'&&blocked){x=targets[cursor]-225;air=blocked=jump=queued=false;y=vy=v=spin=a=0;shot=null;flash=0}else reset()}if(id==='jump'&&state==='go'&&!boss){
  let p=upcoming();if(p)queued=p
 }if(id==='fire'){trigger=true;shot=null;blast=-1}keys.set(k,id);if(id==='gas'){state='go';$('title').hidden=true}buttons()}
 function release(k){keys.delete(k);buttons()}
@@ -57,6 +72,7 @@ onkeyup=e=>release(e.code);onblur=()=>{keys.clear();buttons()};
 function step(dt){
  t+=dt;if(state!=='go')return;time+=dt;flash-=dt;let triggerTap=trigger,firing=trigger||held('fire');trigger=false;
  if(guard){
+ if(t>=attack){damage();attack=t+3.5;if(dead)return}
  if(firing&&(triggerTap||t-guard.last>=.34)){
  guard.last=t;shot={at:t,p:guard.p-10,h:terrain(guard.p)+36};
  if(--guard.hp<=0){toast=guard.name+' BESEGRAD!';flash=1;guard=null}
@@ -67,7 +83,7 @@ function step(dt){
  clock+=dt;let phase=clock%2.1,gas=held('gas');
  if(gas&&phase>=.68&&phase<1.17&&clock-evade>1.3)evade=clock;
  let f=(clock-evade)/1.07;y=f<=1?Math.max(0,240*f*(1-f)):0;a=f<=1?.36*(1-2*f):0;
- if(phase>=1.13&&phase<1.34&&y<22){dead=true;state='crash';return}
+ if(phase>=1.13&&phase<1.34&&y<22){damage();if(dead)return}
  if(firing&&clock-blast>=.46){blast=clock;shot={at:t,p:x+bossDx()-25,h:58};if(--hp===0){state='done';y=a=0}}
  return
  }
@@ -75,8 +91,8 @@ function step(dt){
  v=Math.max(0,Math.min(203,v+dt*(held('brake')?-230:held('gas')?108:-42)));
  let gapTo=targets[cursor]-x;x+=v*dt*(!jump&&!queued&&gapTo<105?.44:1);
  let gate=guards.find(b=>b.hp>0&&x>=b.stop);
- if(gate){guard=gate;x=gate.stop;v=a=0;y=terrain(x);queued=false;shot=null;return}
- let next=Math.min(3,Math.floor(x/span));if(next!==level){level=next;entry=t}
+ if(gate){guard=gate;attack=t+4.5;x=gate.stop;v=a=0;y=terrain(x);queued=false;shot=null;return}
+ let next=Math.min(3,Math.floor(x/span));if(next!==level){level=next;entry=t;saveLevel()}
  if(queued&&x>=queued-125){jump=queued;launch=x;queued=false;air=true;spin=0}
  if(jump){
  let z=(x-launch)/(jump+122-launch);
@@ -84,10 +100,10 @@ function step(dt){
  if(z>=1){jump=false;air=false;y=terrain(x);a=vy=0;cursor++;toast='SNYGGT HOPP!';flash=.33}
  }else{
  y=terrain(x);a+=(angle(x)+lean*.23-a)*dt*18;
- if(targets[cursor]-x<54){blocked=true;state='crash';v=0;return}
+ if(targets[cursor]-x<54){blocked=true;damage();state='crash';v=0;return}
  }
  cleared=blocks.filter(b=>x>b.p+23).length;
- for(let z of zombies)if(z.hit===null&&state==='go'){
+ for(let z of zombies)if(z.hit===null&&z.p<(level+1)*span&&state==='go'){
  let gap=z.p-x,shoot=firing&&gap>10&&gap<=155&&(!shot||t-shot.at>.15);
  if(!shoot&&!(Math.abs(gap)<25&&y<terrain(z.p)+27))continue;
  if(shoot)shot={at:t,p:z.p,h:terrain(z.p)+19};
@@ -200,6 +216,11 @@ function sentry(b){
  r(-21,-62,42,23,dark);r(-18,-60,36,16,color);r(-16,-55,32,8,dark);
  for(let k of [-1,1]){r(k*8-5,-53,10,4,gold);r(k*10-2,-44,4,6,'white')}
  g.restore();
+ if(guard===b&&attack-t<1.6&&state==='go'){
+ let f=Math.max(0,Math.min(1,1-(attack-t)/1.25));
+ let q=u-f*(b.p-x),w=Y-(terrain(b.p)+38)*(1-f)-(y+14)*f;
+ r(q-8,w-8,16,16,'#ff3344');r(q-5,w-5,10,10,gold);
+ r(W/2-56,66,112,14,dark);text('⚠ SKJUT NU!',W/2,76,gold)}
  if(guard===b){r(W/2-77,35,154,29,dark);text(b.name+'  '+b.hp+'/'+b.max,W/2,47,'white');r(W/2-70,52,140,7,'#403357');r(W/2-70,52,Math.ceil(140*b.hp/b.max),7,color)}
 }
 function draw(){
@@ -220,14 +241,16 @@ function draw(){
  if(boss&&hp>0)monster();
  blocks.forEach(obstacle);for(let z of zombies)pirate(z);guards.forEach(sentry);bike();if(state==='ready'){r(x-X-16,Y-55,32,12,dark);text('OLLE',x-X,Y-46,gold)}
  if(state==='go'&&t-entry<2){r(W/2-77,42,154,18,dark);text('NIVÅ '+(level+1)+' • '+worlds[level].toUpperCase(),W/2,54,gold)}
- if(state==='done'||state==='crash'){r(W/2-85,H/2-30,170,54,dark);text(state==='done'?'SEGER! '+score+' / 36 STJÄRNOR':failed?'HÅL!':dead?'ELDKLOT!':blocked?'MISSAT HOPP!':'OJ! OLLE VÄLTE',W/2,H/2-10,gold);text(state==='done'?hits+'/'+zombies.length+' ZOMBIER   '+time.toFixed(1)+' s':failed?'TRYCK HOPPA VID SKYLTEN':dead?'HÅLL GAS + SKJUT':blocked?'GAS = FÖRSÖK SAMMA HOPP':'LUTA MINDRE I LUFTEN',W/2,H/2+6,mint)}
+ $('life').textContent='♥'.repeat(hearts)+'♡'.repeat(3-hearts);
+ if(t-hurt<.32){r(0,0,W,H,'#ff224434')}
+ if(state==='done'||state==='crash'){r(W/2-85,H/2-30,170,54,dark);text(state==='done'?'SEGER! '+score+' / 36 STJÄRNOR':failed?'HÅL!':dead?'SPELET ÄR SLUT':blocked?'MISSAT HOPP!':'OJ! OLLE VÄLTE',W/2,H/2-10,gold);text(state==='done'?hits+'/'+zombies.length+' ZOMBIER   '+time.toFixed(1)+' s':failed?'TRYCK HOPPA VID SKYLTEN':dead?'GAS = SPELA OM NIVÅ '+(level+1):blocked?'GAS = FÖRSÖK SAMMA HOPP':'LUTA MINDRE I LUFTEN',W/2,H/2+6,mint)}
  $('hits').textContent='☠ '+hits+'/'+zombies.length;
  $('level').textContent='N'+(level+1)+'/4';$('speed').textContent=Math.round(v*.36)+' km/h';$('dist').textContent=Math.floor(Math.min(span,x-level*span)/10)+' m';$('bar').style.width=Math.min(100,(x-level*span)/span*100)+'%';$('score').textContent='★ '+score;
  let warn=state==='go'&&upcoming()&&!queued&&!jump;
  if(warn){r(W/2-55,43,110,18,gold);text('↑ HOPPA NU!',W/2,55,dark)}
  $('fire').classList.toggle('alert',!!guard);
  $('jump').classList.toggle('alert',!!warn);
- $('note').textContent=state==='ready'?'Håll GAS • SKJUT • HOPPA vid hinder':state!=='go'?'Tryck GAS för att köra igen':guard?'Vägen är spärrad • Håll SKJUT!':boss?'GAS för att väja • SKJUT för att träffa':warn?'⚠ TRYCK HOPPA NU!':queued?'HOPP LADDAT!':jump?'SUPERHOPP!':flash>0?toast:worlds[level]+' • Hopp '+cursor+'/'+targets.length
+ $('note').textContent=state==='ready'?'Håll GAS • SKJUT • HOPPA vid hinder':dead?'Tryck GAS för tre nya hjärtan':state!=='go'?'Tryck GAS för att köra igen':guard?'Vägen är spärrad • Håll SKJUT!':boss?'GAS för att väja • SKJUT för att träffa':warn?'⚠ TRYCK HOPPA NU!':queued?'HOPP LADDAT!':jump?'SUPERHOPP!':flash>0?toast:worlds[level]+' • Hopp '+cursor+'/'+targets.length
 }
 function resize(){let z=Math.min(c.clientWidth/282,c.clientHeight/196);c.width=Math.round(c.clientWidth/z);c.height=Math.round(c.clientHeight/z)}
 onresize=resize;resize();reset();let prev=0;
