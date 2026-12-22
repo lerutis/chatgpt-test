@@ -1,4 +1,4 @@
-<!doctype html><html lang="sv"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover"><title>Olle • Ramp Rally – Lavakungen</title>
+<!doctype html><html lang="sv"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover"><title>Olle • Superhopp</title>
 <style>
 *{box-sizing:border-box;touch-action:none;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
 body{margin:0;background:#0b0820;color:white;font:bold 16px monospace;display:grid;grid-template-rows:1fr auto;height:100dvh;overflow:hidden}
@@ -30,19 +30,16 @@ const heights=ramps.map((p,i)=>[40,55,47,63,50,60][i%6]);
 function terrain(p){for(let i=0;i<ramps.length;i++){let d=p-ramps[i],h=heights[i];if(d>=-100&&d<105)return h*Math.min(1+d/100,1-d/105)}return 0}
 let angle=p=>Math.atan((terrain(p+3)-terrain(p-3))/6);
 let jump,queued,failed,boss,hp,clock,evade,blast,dead,shot,cleared,blocked;
-const holes=ramps.filter((p,i)=>i%3===0||(i>=6&&i%3===1)).map(p=>p+418);
-const upcoming=()=>holes.find(p=>p-x>=-7&&p-x<=215);
-const blocks=ramps.map((p,i)=>({p:p+70,h:[13,21,16,24,18,22][i%6]}));
-const flats=ramps.flatMap((p,i)=>{
- let n=Math.floor(i/3);
- if(holes.includes(p+418))return [];if(i===11)return [{p:p+304,h:30,flat:true,n}];return (n>=2?[p+304,p+474]:n===1||i%2===0?[p+304]:[]).map(q=>({p:q,h:14+n*6,flat:true,n}))
-});
-blocks.push(...flats);
+const holes=ramps.filter((p,i)=>i%3===0||(i>=6&&i%3===1)).map(p=>p+334);
+const blocks=ramps.flatMap((p,i)=>[{p,h:14,n:0},...(holes.includes(p+334)?[]:[{p:p+370,h:16,n:Math.floor(i/3),flat:true}])]);
+const targets=ramps.flatMap(p=>[p,p+370]);
+let cursor=0,launch=0;
+const upcoming=()=>!boss&&!jump&&targets[cursor]-x<=242?targets[cursor]:null;
 let zombies=[],hits=0,stars=[],keys=new Map(),held=id=>[...keys.values()].includes(id);
-function reset(){jump=queued=failed=boss=dead=false;hp=20;clock=0;evade=-10;blast=-1;level=0;entry=-10;auto=null;shot=null;cleared=0;blocked=false;hits=0;zombies=[72,...ramps.flatMap((p,i)=>i<3?[p-120]:i<6?[p-120,p+263]:i<9?[p-120,p+253,p+391]:[p-120,p+225,p+368,p+409])].map(p=>({p,hit:null}));keys.clear();x=y=v=vy=a=score=time=spin=flash=0;air=false;state='ready';stars=ramps.flatMap((p,i)=>[0,1,2].map(j=>({p:p+14+42*j,h:terrain(p)+[8,19,i%6===3?14:0][j]+14,got:false})));$('title').hidden=false;buttons()}
+function reset(){cursor=0;jump=queued=failed=boss=dead=false;hp=20;clock=0;evade=-10;blast=-1;level=0;entry=-10;auto=null;shot=null;cleared=0;blocked=false;hits=0;zombies=[72,...ramps.flatMap((p,i)=>i<3?[p-120]:i<6?[p-120,p+263]:i<9?[p-120,p+253,p+391]:[p-120,p+225,p+338,p+409])].map(p=>({p,hit:null}));keys.clear();x=y=v=vy=a=score=time=spin=flash=0;air=false;state='ready';stars=ramps.flatMap((p,i)=>[0,1,2].map(j=>({p:p+38*j,h:terrain(p+38*j)+[128,116,85][j],got:false})));$('title').hidden=false;buttons()}
 function buttons(){for(let b of document.querySelectorAll('nav button'))b.classList.toggle('down',held(b.id))}
-function press(k,id){if(state==='done'||state==='crash'){if(id!=='gas')return;reset()}if(id==='jump'&&state==='go'&&!boss){
- let p=upcoming();if(p)queued=p;else if(!air&&terrain(x)===0&&v>0){air=true;vy=125;spin=0}
+function press(k,id){if(state==='done'||state==='crash'){if(id!=='gas')return;if(state==='crash'&&blocked){x=targets[cursor]-225;air=blocked=jump=queued=false;y=vy=v=spin=a=0;shot=null;flash=0}else reset()}if(id==='jump'&&state==='go'&&!boss){
+ let p=upcoming();if(p)queued=p
 }keys.set(k,id);if(id==='gas'){state='go';$('title').hidden=true}buttons()}
 function release(k){keys.delete(k);buttons()}
 for(let b of document.querySelectorAll('nav button')){b.onpointerdown=e=>{b.setPointerCapture(e.pointerId);press(e.pointerId,b.id)};b.onlostpointercapture=e=>release(e.pointerId)}
@@ -61,32 +58,24 @@ function step(dt){
  }
  let lean=+held('front')-held('back');
  v=Math.max(0,Math.min(203,v+dt*(held('brake')?-230:held('gas')?108:-42)));
- let old=x;x+=v*dt;
+ let gapTo=targets[cursor]-x;x+=v*dt*(!jump&&!queued&&gapTo<105?.44:1);
  let next=Math.min(3,Math.floor(x/span));if(next!==level){level=next;entry=t}
- if(queued&&x>=queued-44){jump=queued;queued=false;air=true;auto=null;spin=0}
- if(!jump&&holes.some(p=>x>p+7&&x<p+110)){state='crash';failed=true;v=0;return}
- let peak=ramps.find(p=>old<p&&x>=p);
- if(!air&&peak&&v>45){air=true;y=terrain(peak);vy=v*terrain(peak)/100;spin=0}
- if(!air){auto=flats.find(b=>x>=b.p-62&&x<b.p+62);if(auto){air=true;spin=0}}
+ if(queued&&x>=queued-125){jump=queued;launch=x;queued=false;air=true;spin=0}
  if(jump){
- let z=(x-jump+44)/190;y=Math.max(0,236*z*(1-z));a=.4*(1-2*z);
- if(z>=1){jump=false;air=false;y=a=vy=0}
- }else if(auto){
- let f=(x-auto.p)/62;y=Math.max(0,(auto.h+23)*(1-f*f));a=-f*.39;
- if(f>=1){air=false;auto=null;y=a=vy=0}
- }else if(air){vy-=295*dt;y+=vy*dt;spin+=(lean*10-a*4-spin*3)*dt;a+=spin*dt;
- if(y<=terrain(x)&&vy<0){air=false;y=terrain(x);if(Math.abs(a-angle(x))>1.16){state='crash';v=0;return}toast='SNYGGT HOPP!';flash=.65}}
- if(!air){y=terrain(x);a+=(angle(x)+lean*.23-a)*dt*18}
- for(let b of blocks){
- if(Math.abs(x-b.p)<23&&y<terrain(b.p)+b.h-1){state='crash';v=0;blocked=true;return}
+ let z=(x-launch)/(jump+122-launch);
+ y=terrain(x)+Math.max(0,480*z*(1-z));a=.55*(1-2*z)+lean*.15;
+ if(z>=1){jump=false;air=false;y=a=vy=0;cursor++;toast='SNYGGT HOPP!';flash=.33}
+ }else{
+ y=terrain(x);a+=(angle(x)+lean*.23-a)*dt*18;
+ if(targets[cursor]-x<54){blocked=true;state='crash';v=0;return}
  }
  cleared=blocks.filter(b=>x>b.p+23).length;
  for(let z of zombies)if(z.hit===null&&state==='go'){
- let gap=z.p-x,shoot=held("gas")&&v>0&&gap>25&&gap<=90&&Math.abs(y-terrain(z.p))<75&&(!shot||t-shot.at>.16);
+ let gap=z.p-x,shoot=held("gas")&&v>0&&gap>25&&gap<=90&&Math.abs(y-terrain(z.p))<210&&(!shot||t-shot.at>.16);
  if(!shoot&&!(Math.abs(gap)<25&&y<terrain(z.p)+27))continue;
  if(shoot&&held('gas'))shot={at:t,p:z.p,h:terrain(z.p)+19};
  z.hit=t;hits++;toast=shoot?'PANG! +1':'+1 ZOMBIE!';flash=.38}
- for(let s of stars)if(!s.got&&Math.hypot(s.p-x,s.h-y-13)<23){s.got=true;score++}
+ for(let s of stars)if(!s.got&&Math.abs(s.p-x)<16&&!!jump){s.got=true;score++}
  if(x>=end){boss=true;x=end;v=y=a=0;shot=null}
 }
 function r(u,w,b,h,k){g.fillStyle=k;g.fillRect(Math.round(u),Math.round(w),b,h)}
@@ -124,7 +113,7 @@ function pirate(z){
 function obstacle(b,i){
  let u=b.p-X,w=Y-terrain(b.p);
  if(u<-30||u>W+30)return;
- g.save();g.translate(Math.round(u),Math.round(w));
+ g.save();g.translate(Math.round(u),Math.round(w));g.scale(.6,.55);
  r(-13,-3,26,5,dark);
  if(b.flat){
  for(let j=-1;j<2;j++){let k=b.n===3?'#ff6430':mint;line(-58+j*8,-5,-54+j*8,-10,k);line(-54+j*8,-10,-50+j*8,-5,k)}
@@ -182,25 +171,26 @@ function draw(){
  for(let p of [145,...ramps.map(z=>z+166),end-45])if(p-X>-80&&p-X<W+80){
  let u=p-X;r(u-44,Y-13,88,13,'#493073');for(let i=-1;i<=1;i++)charlie(u+i*28,Y-13,i===0,p+i);r(u-46,Y-14,92,3,mint);for(let j=0;j<7;j++)r(u-43+j*13,Y-10,6,7,'#fa5086')}
  for(let p of [0]){let u=p-X+(p?0:-35);r(u,Y-66,3,66,'white');for(let i=0;i<6;i++)for(let j=0;j<4;j++)r(u+3+i*5,Y-66+j*5,5,5,(i+j)%2?dark:'white')}
- for(let i=0;i<W;i++){let p=X+i,h=Math.round(terrain(p)),w=Y-h;if(holes.some(q=>p>=q&&p<=q+116)){r(i,Y,1,H,"#050413");continue}r(i,w,1,H,dark);r(i,w,1,2,mint);r(i,w+2,1,7,'#4c4383');if(Math.floor(p/8)%2)r(i,w+4,1,2,'#aaa7d6');r(i,w+9,1,2,'#fe488a');if(h>0&&Math.floor(p/7)%2)r(i,w+12,1,h,'#332258')}
+ for(let i=0;i<W;i++){let p=X+i,h=Math.round(terrain(p)),w=Y-h;if(holes.some(q=>p>=q&&p<=q+72)){r(i,Y,1,H,"#050413");continue}r(i,w,1,H,dark);r(i,w,1,2,mint);r(i,w+2,1,7,'#4c4383');if(Math.floor(p/8)%2)r(i,w+4,1,2,'#aaa7d6');r(i,w+9,1,2,'#fe488a');if(h>0&&Math.floor(p/7)%2)r(i,w+12,1,h,'#332258')}
  for(let i=0;i<4;i++)r(0,Y+18+i*i*7,W,1,'#352157');
  for(let s of stars)if(!s.got){let u=s.p-X,w=Y-s.h+Math.sin(t*4+s.p)*2;for(let j=-6;j<=6;j++){let l=Math.floor(6/(Math.abs(j)+1));r(u-l,w+j,2*l+1,1,gold)}r(u-1,w-1,3,3,'white')}
  if(level>0)for(let i=0;i<level*18;i++){let u=(W+i*73-(t*42)%W)%W,w=(i*117+t*51)%Y;r(u,level===3?Y-w:w,2,level===2?5:2,['','white','#afff59','#ffb445'][level])}
  for(let p of holes){
  let u=p-X;if(u<-130||u>W+50)continue;
- for(let i=0;i<116;i+=4){r(u+i,Y+30+Math.round(3*Math.sin(t*7+i)),4,H,'#a31b43');r(u+i,Y+30+Math.round(3*Math.sin(t*7+i)),4,4,gold)}
- for(let j of [-7,117])r(u+j,Y-3,7,9,gold);
+ for(let i=0;i<72;i+=4){r(u+i,Y+30+Math.round(3*Math.sin(t*7+i)),4,H,'#a31b43');r(u+i,Y+30+Math.round(3*Math.sin(t*7+i)),4,4,gold)}
+ for(let j of [-7,73])r(u+j,Y-3,7,9,gold);
  r(u-22,Y-43,3,43,dark);r(u-40,Y-46,40,15,gold);text('HOPPA',u-20,Y-35,dark)
  }
  if(boss&&hp>0)monster();
  blocks.forEach(obstacle);for(let z of zombies)pirate(z);bike();if(state==='ready'){r(x-X-16,Y-55,32,12,dark);text('OLLE',x-X,Y-46,gold)}
  if(state==='go'&&t-entry<2){r(W/2-77,42,154,18,dark);text('NIVÅ '+(level+1)+' • '+worlds[level].toUpperCase(),W/2,54,gold)}
- if(state==='done'||state==='crash'){r(W/2-85,H/2-30,170,54,dark);text(state==='done'?'SEGER! '+score+' / 36 STJÄRNOR':failed?'HÅL!':dead?'ELDKLOT!':blocked?'HINDER!':'OJ! OLLE VÄLTE',W/2,H/2-10,gold);text(state==='done'?hits+'/'+zombies.length+' ZOMBIER   '+time.toFixed(1)+' s':failed?'TRYCK HOPPA VID SKYLTEN':dead?'HÅLL GAS FÖR ATT VÄJA':blocked?'TA MER FART FÖRE RAMPEN':'LUTA MINDRE I LUFTEN',W/2,H/2+6,mint)}
+ if(state==='done'||state==='crash'){r(W/2-85,H/2-30,170,54,dark);text(state==='done'?'SEGER! '+score+' / 36 STJÄRNOR':failed?'HÅL!':dead?'ELDKLOT!':blocked?'MISSAT HOPP!':'OJ! OLLE VÄLTE',W/2,H/2-10,gold);text(state==='done'?hits+'/'+zombies.length+' ZOMBIER   '+time.toFixed(1)+' s':failed?'TRYCK HOPPA VID SKYLTEN':dead?'HÅLL GAS FÖR ATT VÄJA':blocked?'GAS = FÖRSÖK SAMMA HOPP':'LUTA MINDRE I LUFTEN',W/2,H/2+6,mint)}
  $('hits').textContent='☠ '+hits+'/'+zombies.length;
  $('level').textContent='N'+(level+1)+'/4';$('speed').textContent=Math.round(v*.36)+' km/h';$('dist').textContent=Math.floor(Math.min(span,x-level*span)/10)+' m';$('bar').style.width=Math.min(100,(x-level*span)/span*100)+'%';$('score').textContent='★ '+score;
  let warn=state==='go'&&upcoming()&&!queued&&!jump;
+ if(warn){r(W/2-55,43,110,18,gold);text('↑ HOPPA NU!',W/2,55,dark)}
  $('jump').classList.toggle('alert',!!warn);
- $('note').textContent=state==='ready'?'Håll GAS • Tryck HOPPA vid hål':state!=='go'?'Tryck GAS för att köra igen':boss?'Håll GAS för att skjuta och väja!':warn?'⚠ HÅL! TRYCK HOPPA NU!':queued||jump?'HOPP!':auto?'AUTOHOPP!':flash>0?toast:worlds[level]+' • Hinder '+cleared+'/'+blocks.length
+ $('note').textContent=state==='ready'?'Håll GAS • Hoppa vid varje hinder':state!=='go'?'Tryck GAS för att köra igen':boss?'Håll GAS för att skjuta och väja!':warn?'⚠ TRYCK HOPPA NU!':queued?'HOPP LADDAT!':jump?'SUPERHOPP!':flash>0?toast:worlds[level]+' • Hopp '+cursor+'/'+targets.length
 }
 function resize(){let z=Math.min(c.clientWidth/282,c.clientHeight/196);c.width=Math.round(c.clientWidth/z);c.height=Math.round(c.clientHeight/z)}
 onresize=resize;resize();reset();let prev=0;
