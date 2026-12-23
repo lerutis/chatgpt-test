@@ -1,4 +1,4 @@
-<!doctype html><html lang="sv"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover"><title>Olle • Magmagrottan</title>
+<!doctype html><html lang="sv"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover"><title>Olle • Magmagrottan – Zombiekrock</title>
 <style>
 *{box-sizing:border-box;touch-action:none;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
 body{margin:0;background:#0b0820;color:white;font:bold 16px monospace;display:grid;grid-template-rows:1fr auto;height:100dvh;overflow:hidden}
@@ -116,7 +116,7 @@ function treasure(){
  g.restore()
 }
 let cave='',ct=0,dragon=15,lastBolt=-1;
-function reset(){cave='';ct=0;dragon=15;lastBolt=-1;prize=0;hearts=3;hurt=-10;guard=null;guards=["SKROTKÄFT","ISJÄTTEN","GIFTGADD","GLÖDHORN"].map((name,i)=>({name,i,stop:1140+i*span,p:1255+i*span,hp:5+i*2,max:5+i*2,last:-5}));trigger=false;cursor=0;jump=queued=failed=boss=dead=false;hp=20;clock=0;evade=-10;blast=-1;level=0;entry=-10;auto=null;shot=null;cleared=0;blocked=false;hits=0;zombies=[72,...ramps.flatMap((p,i)=>i<3?[p-120]:i<6?[p-120,p+263]:i<9?[p-120,p+253,p+391]:[p-120,p+225,p+338,p+409])].map(p=>({p,hit:null}));keys.clear();x=y=v=vy=a=score=time=spin=flash=0;air=false;state='ready';stars=ramps.flatMap((p,i)=>[0,1,2].map(j=>({p:p+38*j,h:terrain(p+38*j)+[128,116,85][j],got:false})));$('title').hidden=false;buttons();saveLevel()}
+function reset(){cave='';ct=0;dragon=15;lastBolt=-1;prize=0;hearts=3;hurt=-10;guard=null;guards=["SKROTKÄFT","ISJÄTTEN","GIFTGADD","GLÖDHORN"].map((name,i)=>({name,i,stop:1140+i*span,p:1255+i*span,hp:5+i*2,max:5+i*2,last:-5}));trigger=false;cursor=0;jump=queued=failed=boss=dead=false;hp=20;clock=0;evade=-10;blast=-1;level=0;entry=-10;auto=null;shot=null;cleared=0;blocked=false;hits=0;zombies=[72,...ramps.flatMap((p,i)=>i<3?[p-120]:i<6?[p-120,p+263]:i<9?[p-120,p+253,p+391]:[p-120,p+225,p+338,p+409])].map(p=>({p,hit:null,health:100,bump:null}));keys.clear();x=y=v=vy=a=score=time=spin=flash=0;air=false;state='ready';stars=ramps.flatMap((p,i)=>[0,1,2].map(j=>({p:p+38*j,h:terrain(p+38*j)+[128,116,85][j],got:false})));$('title').hidden=false;buttons();saveLevel()}
 function buttons(){for(let b of document.querySelectorAll('nav button'))b.classList.toggle('down',held(b.id))}
 function press(k,id){if(state==='done'&&t-wonAt<1.5)return;if(state==='done'||state==='crash'){if(id!=='gas')return;if(dead)retry();else if(state==='crash'&&blocked){x=targets[cursor]-225;if(boosts.some(p=>x>=p&&x<p+172))x=targets[cursor]-246;air=blocked=jump=queued=false;y=vy=v=spin=a=0;shot=null;flash=0}else reset()}if(id==='jump'&&state==='go'&&cave==='edge'){cave='drop';ct=0;return}if(id==='jump'&&state==='go'&&!boss){
  let p=upcoming();if(p)queued=p
@@ -263,9 +263,14 @@ function step(dt){
  cleared=blocks.filter(b=>x>b.p+23).length;
  for(let z of zombies)if(z.hit===null&&z.p<(level+1)*span&&state==='go'){
  let gap=z.p-x,shoot=firing&&gap>10&&gap<=155&&(!shot||t-shot.at>.15);
- if(!shoot&&!(Math.abs(gap)<25&&y<terrain(z.p)+27))continue;
- if(shoot)shot={at:t,p:z.p,h:terrain(z.p)+19};
- z.hit=t;hits++;toast=shoot?'PANG! +1':'+1 ZOMBIE!';flash=.38}
+ if(!shoot){
+ if(v>0&&z.bump===null&&gap>=0&&gap<25&&y<terrain(z.p)+27){
+ z.bump=t;z.health-=1
+ }
+ continue
+ }
+ shot={at:t,p:z.p,h:terrain(z.p)+19};
+ z.health=0;z.hit=t;hits++;toast='PANG! +1';flash=.38}
  if(firing&&(!shot||t-shot.at>.25))shot={at:t,p:x+152,h:y+24+100*Math.sin(a)};
  for(let s of stars)if(!s.got&&Math.abs(s.p-x)<16&&!!jump){s.got=true;score++}
  if(x>=end){cave='edge';ct=0;x=end;v=y=a=0;shot=null}
@@ -291,6 +296,12 @@ function pirate(z){
  let d=z.hit===null?0:t-z.hit,u=z.p-X;
  if(d>.64||u<-85||u>W+30)return;
  g.save();g.translate(Math.round(u+78*d),Math.round(Y-terrain(z.p)-20-245*d+356*d*d));
+ if(z.hit===null&&z.bump!==null){
+ let elapsed=t-z.bump,bounce=Math.sin(Math.PI*Math.min(1,elapsed/.38));
+ g.translate(12*bounce,-9*bounce);
+ if(elapsed<.9){r(-15,-42,30,11,dark);text('−1 HP',0,-34,gold)}
+ g.rotate(.20*bounce)
+ }
  if(z.hit!==null){g.rotate(10*d);g.globalAlpha=Math.min(1,(.64-d)*5)}
  let skin='#91bd87',cloth='#84a914',boot='#813e27',bob=Math.round(Math.sin(6*t+u*.02));
  for(let k of [-1,1]){let l=k*(5+bob);r(l-2,7,5,11,skin);r(l-4,10,7,8,boot);r(l-6,16,10,4,dark);r(l-5,16,8,2,'#b06736')}
