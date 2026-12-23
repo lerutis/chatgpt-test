@@ -1,7 +1,7 @@
-<!doctype html><html lang="sv"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover"><title>Olle • Lavavägen 360 m</title>
+<!doctype html><html lang="sv"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover"><title>Olle • Zombiehajarna</title>
 <style>
 *{box-sizing:border-box;touch-action:none;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
-body{margin:0;background:#0b0820;color:white;font:bold 16px monospace;display:grid;grid-template-rows:1fr auto;height:100dvh;overflow:hidden}
+body{margin:0;background:#0b0820;color:white;font:bold 16px monospace;display:grid;grid-template-rows:1fr auto auto;height:100dvh;overflow:hidden}
 main{position:relative;min-height:0}canvas{width:100%;height:100%;display:block;image-rendering:pixelated}
 nav{display:flex;gap:8px;padding:12px max(10px,env(safe-area-inset-left)) max(16px,env(safe-area-inset-bottom));border-top:3px solid #554285;background:#18132f}
 button{color:#130e2b;font:bold clamp(12px,3vw,19px) monospace;background:#a49aff;border:0;box-shadow:inset 0 4px #ffffff66,0 5px #473576;flex:1;height:clamp(54px,11vh,90px);cursor:pointer;border-radius:6px}
@@ -17,9 +17,12 @@ strong{display:inline-block;background:#241442;padding:4px 12px;letter-spacing:4
 #jump{background:#ffdf55;flex:1.35}#fire.alert,#jump.alert{background:white;outline:3px solid gold;color:#9e183c}#back{margin:0}nav{gap:5px}nav button{padding:0 2px;min-width:0}
 #fire{background:#ff985b;flex:1.55}#gas,#jump{flex:1.6}#brake{flex:1.35}nav{gap:4px;padding-inline:5px}nav button{font-size:clamp(10px,2.95vw,17px)}
 #sound{position:absolute;right:9px;top:56px;height:32px;padding:0 10px;font:700 13px monospace;background:#211641;color:#73ffdf;border:1px solid #73ffdf;box-shadow:none}
+#ride{display:flex;justify-content:center;gap:6px;padding:3px;background:#18132f}
+#ride button{height:31px;flex:none;padding:0 7px;background:#231938;color:#eee;font:bold 12px monospace;box-shadow:none;border:1px solid #736596}
+#ride .chosen{background:#ffdf55;color:#18132f}
 </style>
 <main><canvas></canvas><div id="life" style="position:absolute;top:56px;left:8px;color:#ff5375;background:#100c29;font:bold 17px monospace;padding:2px 4px"></div><header><span id="level" style="color:#67fff3"></span><span id="speed">0 km/h</span><div id="track"><div id="bar"></div></div><span id="dist"></span><span id="hits" style="color:#afff59"></span><span id="score">★ 0</span><button id="reset" aria-label="Börja om">↻</button></header><button id="sound" aria-label="Bakgrundsmusik" aria-pressed="true">♫ PÅ</button>
-<div id="title"><h1>OLLE</h1><strong>RAMP RALLY</strong></div><div id="note"></div></main>
+<div id="title"><h1>OLLE</h1><strong>RAMP RALLY</strong></div><div id="note"></div></main><div id="ride"><button id="m0">MC</button><button id="m1">BIL</button><button id="m2">SPRING</button></div>
 <nav><button id="front">↶ BAK</button><button id="back">↷ FRAM</button><button id="brake">BROMS</button><button id="fire">SKJUT</button><button id="jump">HOPPA</button><button id="gas">GAS »</button></nav>
 <script>
 const $=s=>document.getElementById(s),c=document.querySelector('canvas'),g=c.getContext('2d'),dark='#100c29',mint='#55ffe0',gold='#ffdf55';
@@ -111,13 +114,22 @@ function treasure(){
  if(open===1){
  for(let i=0;i<6;i++){let xx=(i%2?1:-1)*(35+i*4),yy=-13+Math.sin(age*4+i)*12;r(xx-3,yy,7,1,gold);r(xx,yy-3,1,7,'white')}
  text('+'+prize+' GULDMYNT  •  TOTALT '+bank,0,30,gold);
- text(score+'/36 ★  '+hits+'/'+zombies.length+' ZOMBIER  '+time.toFixed(1)+' s',0,45,mint)
+ text(score+'/36 ★  '+hits+'/'+zombies.length+(mode===2?' HAJAR  ':' ZOMBIER  ')+time.toFixed(1)+' s',0,45,mint)
  }else text('SEGER!',0,37,mint);
  g.restore()
 }
 let road=0,hopTime=-1,cave='',ct=0,dragon=15,lastBolt=-1;
 function reset(){road=0;hopTime=-1;cave='';ct=0;dragon=15;lastBolt=-1;prize=0;hearts=3;hurt=-10;guard=null;guards=["SKROTKÄFT","ISJÄTTEN","GIFTGADD","GLÖDHORN"].map((name,i)=>({name,i,stop:1140+i*span,p:1255+i*span,hp:5+i*2,max:5+i*2,last:-5}));trigger=false;cursor=0;jump=queued=failed=boss=dead=false;hp=20;clock=0;evade=-10;blast=-1;level=0;entry=-10;auto=null;shot=null;cleared=0;blocked=false;hits=0;zombies=[72,...ramps.flatMap((p,i)=>i<3?[p-120]:i<6?[p-120,p+263]:i<9?[p-120,p+253,p+391]:[p-120,p+225,p+338,p+409])].map(p=>({p,hit:null,health:100,bump:null}));keys.clear();x=y=v=vy=a=score=time=spin=flash=0;air=false;state='ready';stars=ramps.flatMap((p,i)=>[0,1,2].map(j=>({p:p+38*j,h:terrain(p+38*j)+[128,116,85][j],got:false})));$('title').hidden=false;buttons();saveLevel()}
 function buttons(){for(let b of document.querySelectorAll('nav button'))b.classList.toggle('down',held(b.id))}
+let mode=0,changed=-5;
+function choose(n){
+ if(mode!==n)changed=t;
+ mode=n;
+ for(let i=0;i<3;i++)$('m'+i).classList.toggle('chosen',mode===i);
+ $('gas').textContent=mode===2?'SPRING »':'GAS »'
+}
+for(let i=0;i<3;i++)$('m'+i).onclick=()=>choose(i);
+choose(0);
 function press(k,id){if(state==='done'&&t-wonAt<1.5)return;if(state==='done'||state==='crash'){if(id!=='gas')return;if(dead)retry();else if(state==='crash'&&blocked){x=targets[cursor]-225;if(boosts.some(p=>x>=p&&x<p+172))x=targets[cursor]-246;air=blocked=jump=queued=false;y=vy=v=spin=a=0;shot=null;flash=0}else reset()}if(id==='jump'&&driving()&&hopTime<0){hopTime=0;return}if(id==='jump'&&state==='go'&&cave==='edge'){cave='drop';ct=0;return}if(id==='jump'&&state==='go'&&!boss){
  let p=upcoming();if(p)queued=p
 }if(id==='fire'){trigger=true;shot=null;blast=-1}keys.set(k,id);if(id==='gas'){state='go';startMusic();$('title').hidden=true}buttons()}
@@ -209,7 +221,7 @@ function musicTick(){
 $('sound').onclick=()=>{musicOn=!musicOn;try{localStorage.setItem('olle.music',musicOn?'on':'off')}catch{}musicLabel();startMusic();musicTick();$('sound').blur()};
 musicLabel();
 document.onvisibilitychange=()=>{musicTick();if(!document.hidden)startMusic()};
-onkeydown=e=>{let id={ArrowLeft:'front',ArrowRight:'back',ArrowUp:'gas',ArrowDown:'brake',Space:'jump',KeyW:'gas',KeyF:'fire'}[e.code];if(id){e.preventDefault();if(!e.repeat)press(e.code,id)}if(e.code==='KeyR')reset()};
+onkeydown=e=>{if(/^Digit[123]$/.test(e.code))choose(Number(e.key)-1);let id={ArrowLeft:'front',ArrowRight:'back',ArrowUp:'gas',ArrowDown:'brake',Space:'jump',KeyW:'gas',KeyF:'fire'}[e.code];if(id){e.preventDefault();if(!e.repeat)press(e.code,id)}if(e.code==='KeyR')reset()};
 onkeyup=e=>release(e.code);onblur=()=>{keys.clear();buttons()};
 function step(dt){
  t+=dt;if(state!=='go')return;time+=dt;flash-=dt;let triggerTap=trigger,firing=trigger||held('fire');trigger=false;
@@ -217,7 +229,7 @@ function step(dt){
  ct+=dt;
  if(cave==='drop'&&ct>=2.2){cave='road';ct=0}
  if(driving()){
- v=Math.min(203,Math.max(0,v+dt*(held('brake')?-265:held('gas')?128:-65)));
+ v=Math.min(mode===2?128:mode===1?227:203,Math.max(0,v+dt*(held('brake')?-265:held('gas')?128:-65)));
  road+=dt*v;
  if(hopTime>=0){hopTime+=dt;if(hopTime>=.86)hopTime=-1}
  y=hopTime<0?0:Math.sin(hopTime*Math.PI/.86)*47;
@@ -255,7 +267,7 @@ function step(dt){
  return
  }
  let lean=+held('front')-held('back');
- v=Math.max(0,Math.min(203,v+dt*(held('brake')?-230:held('gas')?108:-42)));
+ v=Math.max(0,Math.min(mode===2?128:mode===1?227:203,v+dt*(held('brake')?-230:held('gas')?108:-42)));
  let gapTo=targets[cursor]-x;x+=v*dt*(!jump&&!queued&&gapTo<105?.44:1);
  let gate=guards.find(b=>b.hp>0&&x>=b.stop);
  if(gate){guard=gate;attack=t+4.5;x=gate.stop;v=a=0;y=terrain(x);queued=false;shot=null;return}
@@ -281,7 +293,7 @@ function step(dt){
  continue
  }
  shot={at:t,p:z.p,h:terrain(z.p)+19};
- z.health=0;z.hit=t;hits++;toast='PANG! +1';flash=.38}
+ z.health=0;z.hit=t;hits++;toast=mode===2?'ZOMBIEHAJ! +1':'PANG! +1';flash=.38}
  if(firing&&(!shot||t-shot.at>.25))shot={at:t,p:x+152,h:y+24+100*Math.sin(a)};
  for(let s of stars)if(!s.got&&Math.abs(s.p-x)<16&&!!jump){s.got=true;score++}
  if(x>=end){cave='edge';ct=0;x=end;v=y=a=0;shot=null}
@@ -303,6 +315,22 @@ function charlie(u,w,big,i){
  r(-9,-34,18,12,'#08091c');r(-8,-33,16,10,'#454153');r(-8,-33,16,1,'#a29bab');r(-7,-31,4,5,'#080816');r(3,-31,4,5,'#080816');r(-3,-27,6,3,'#120e20');r(-2,-25,4,1,'#d58d72');
  if(big){r(-22,-47,44,10,dark);text('CHARLIE',0,-39,mint)}g.restore()
 }
+function shark(){
+ let fin='#277881',skin='#64c6b7',tail=Math.sin(t*10)*6;
+ g.translate(0,Math.sin(t*6)*3);
+ for(let i=0;i<12;i++){
+ r(-3+i,-10-i,11-i,3,fin);
+ r(16+i,tail-i,4,2+i*.55,skin);r(16+i,tail+i*.55,4,2+i*.55,fin)
+ }
+ for(let i=-21;i<=19;i++){
+ let h=Math.round(Math.sqrt(Math.max(0,1-((i+2)/23)**2))*12);
+ r(i,-h,1,h*2,dark);r(i,1-h,1,h,skin);r(i,1,1,Math.max(1,h-2),'#dbf7ca')
+ }
+ r(-22,0,20,7,'#781b42');for(let j=0;j<5;j++){r(-21+j*4,0,2,3,'white');r(-19+j*4,5,2,2,'white')}
+ r(-14,-8,7,7,dark);r(-13,-7,5,5,'#ff314c');r(-11,-6,2,2,gold);
+ for(let j=0;j<3;j++)r(-2+j*3,-7,1,6,fin);
+ line(6,1,12,13,fin,5);r(6,-6,6,3,'#9ccf46')
+}
 function pirate(z){
  let d=z.hit===null?0:t-z.hit,u=z.p-X;
  if(d>.64||u<-85||u>W+30)return;
@@ -314,6 +342,7 @@ function pirate(z){
  g.rotate(.20*bounce)
  }
  if(z.hit!==null){g.rotate(10*d);g.globalAlpha=Math.min(1,(.64-d)*5)}
+ if(mode===2){shark()}else{
  let skin='#91bd87',cloth='#84a914',boot='#813e27',bob=Math.round(Math.sin(6*t+u*.02));
  for(let k of [-1,1]){let l=k*(5+bob);r(l-2,7,5,11,skin);r(l-4,10,7,8,boot);r(l-6,16,10,4,dark);r(l-5,16,8,2,'#b06736')}
  g.translate(0,bob);r(-6,-5,15,15,dark);r(-5,-4,7,10,'#f8deb4');r(-6,4,16,3,boot);r(-3,4,4,3,gold);
@@ -321,7 +350,7 @@ function pirate(z){
  r(-10,-19,18,16,dark);r(-11,-15,18,11,skin);r(-9,-5,10,4,'#56233a');r(-7,-1,5,2,'#56233a');
  r(-11,-10,9,4,dark);r(-9,-10,2,2,gold);r(-4,-8,2,2,'white');r(-12,-16,6,6,dark);
  r(-4,-17,8,8,dark);r(-3,-16,6,6,'#fff7b2');r(-2,-14,2,2,dark);r(5,-11,3,4,gold);
- r(-7,-23,12,4,'#527510');r(-11,-20,20,4,cloth);r(-8,-21,10,2,'#c0df39');r(7,-18,6,4,cloth);r(11,-16,5,3,'#628b16');g.restore();
+ r(-7,-23,12,4,'#527510');r(-11,-20,20,4,cloth);r(-8,-21,10,2,'#c0df39');r(7,-18,6,4,cloth);r(11,-16,5,3,'#628b16')}g.restore();
  if(z.hit!==null){for(let i=0;i<9;i++)r(u+Math.cos(i*7)*d*82,Y-terrain(z.p)-18-d*(55+i*14)+d*d*170,3,3,i%2?mint:gold);text('+1',u,Y-terrain(z.p)-42-d*58,gold)}
 }
 function obstacle(b,i){
@@ -339,14 +368,31 @@ function obstacle(b,i){
  else{r(-11,-b.h,22,b.h,'#612541');r(-10,1-b.h,20,b.h-2,'#ff923f');r(-8,3-b.h,16,b.h-6,'#a64429');line(-8,-3,8,3-b.h,gold);line(8,-3,-8,3-b.h,gold)}
  g.restore()
 }
+function car(){
+ r(-27,-13,54,15,dark);r(-25,-14,49,12,'#ef4627');r(-15,-24,25,11,dark);r(-13,-22,21,8,mint);
+ for(let j=0;j<9;j++)r(8+j,-22+j,4,9-j,'#ff9927');
+ r(-4,-22,3,9,dark);r(-16,-25,27,3,gold);r(-25,-12,49,3,gold);r(21,-10,6,4,'#fffada');
+ r(-28,-19,10,3,dark);r(-24,-17,2,5,dark);r(10,-17,18,4,dark);r(11,-17,16,1,'white');
+ for(let i of [-16,16])for(let [n,color] of [[8,dark],[5,'#b9bdde'],[3,'#4e447b']]){g.fillStyle=color;g.beginPath();g.arc(i,0,n,0,7);g.fill()}
+ text('07',0,-2,'white')
+}
+function runner(){
+ let stride=v>0&&!air?Math.sin((driving()?road:x)/5):.24;
+ for(let k of [-1,1]){
+ let foot=9*k*stride,fy=6-Math.max(0,k*stride)*4;
+ line(-2,-6,foot/2+3,0,'#468eff',5);line(foot/2+3,0,foot,fy,'#2952ae',4);r(foot-2,fy-1,8,3,'white')
+ }
+ r(-7,-20,12,15,dark);r(-6,-19,10,10,mint);r(-5,-30,12,11,'#ffbb81');r(-6,-32,12,6,'#fa4231');r(-6,-28,17,2,gold);r(3,-25,3,3,dark);
+ line(-4,-17,4,-12,'#ffc784',4);r(1,-17,26,5,dark);r(7,-17,19,2,'#ced8e2');r(-2,-16,10,4,'#984021');r(11,-13,10,3,'#ec8027');r(4,-14,4,5,'#ffbe80');r(15,-13,4,4,'#ffbe80');r(25,-18,3,6,dark)
+}
 function bike(){
- g.save();g.translate(Math.round(x-X),Math.round(Y-y-8));g.rotate(-a);
+ g.save();g.translate(Math.round(x-X),Math.round(Y-y-8));g.rotate(-a);let f=Math.min(1,(t-changed)/.38);g.translate(0,-54*f*(1-f));if(mode===2)runner();else if(mode===1)car();else{
  for(let s of [-13,13]){for(let [n,k] of [[8,'#080719'],[6,'#a8b2df'],[5,dark],[2,gold]]){g.fillStyle=k;g.beginPath();g.arc(s,0,n,0,7);g.fill()}line(s,0,s+5*Math.cos(x/7),5*Math.sin(x/7),'#fff',1)}
  line(-13,0,0,-2,'#e25731',4);line(-13,0,-6,-10,gold);line(13,0,8,-14,'#eeeeff',3);r(-9,-8,14,9,dark);r(-7,-6,9,5,'#8e82aa');r(-16,-11,23,4,'#ff484c');r(-17,-12,13,2,gold);r(-2,-13,10,5,'#ff8b38');r(8,-13,5,4,'#ffff94');
  line(-5,-13,1,-7,'#42cef6',4);line(1,-7,-4,-3,'#4279dc',4);line(-5,-12,0,-21,mint,7);line(0,-20,9,-14,'#fffada',3);r(-4,-30,12,10,dark);r(-3,-31,10,3,'white');r(-4,-28,12,7,'#ff474a');r(0,-28,9,5,dark);r(1,-27,7,2,mint);r(-4,-23,4,2,gold);
  r(-15,-12,24,10,'#ff553a');r(-14,-11,22,8,dark);
  g.fillStyle='#fff5b0';g.textAlign='center';g.font='bold 9px monospace';g.fillText('Olle',-3,-4,21);
- r(8,-18,20,6,dark);r(10,-17,17,2,'#c7d9ee');r(14,-14,9,3,'#ec8027');r(26,-19,3,7,'#41405c');r(22,-19,2,2,gold);
+ r(8,-18,20,6,dark);r(10,-17,17,2,'#c7d9ee');r(14,-14,9,3,'#ec8027');r(26,-19,3,7,'#41405c');r(22,-19,2,2,gold);}
  g.restore();
  if(shot&&t-shot.at<.15){
  let u=x-X+26*Math.cos(a)-15*Math.sin(a),w=Y-y-8-26*Math.sin(a)-15*Math.cos(a);
@@ -486,12 +532,12 @@ function draw(){
  r(u-22,Y-43,3,43,dark);r(u-40,Y-46,40,15,gold);text('HOPPA',u-20,Y-35,dark);g.restore()
  }
  if(boss&&hp>0)monster();
- boosts.forEach(drawRamp);blocks.forEach(obstacle);for(let z of zombies)pirate(z);guards.forEach(sentry);if(!cave||cave==='edge')bike();if(state==='ready'){r(x-X-16,Y-55,32,12,dark);text('OLLE',x-X,Y-46,gold)}
+ boosts.forEach(drawRamp);blocks.forEach(obstacle);for(let z of zombies)pirate(z);guards.forEach(sentry);if(!cave||cave==='edge')bike();if(state==='ready'){r(x-X-16,Y-55,32,12,dark);text(['OLLE','BIL','OLLE'][mode],x-X,Y-46,gold)}
  if(state==='go'&&t-entry<2){r(W/2-77,42,154,18,dark);text('NIVÅ '+(level+1)+' • '+worlds[level].toUpperCase(),W/2,54,gold)}
  if(cave)cavern();
  $('life').textContent='♥'.repeat(hearts)+'♡'.repeat(3-hearts);
  if(t-hurt<.32){r(0,0,W,H,'#ff224434')}
- if(state==='done')treasure();else if(state==='crash'){r(W/2-85,H/2-30,170,54,dark);text(state==='done'?'SEGER! '+score+' / 36 STJÄRNOR':failed?'HÅL!':dead?'SPELET ÄR SLUT':blocked?'MISSAT HOPP!':'OJ! OLLE VÄLTE',W/2,H/2-10,gold);text(state==='done'?hits+'/'+zombies.length+' ZOMBIER   '+time.toFixed(1)+' s':failed?'TRYCK HOPPA VID SKYLTEN':dead?'GAS = SPELA OM NIVÅ '+(level+1):blocked?'GAS = FÖRSÖK SAMMA HOPP':'LUTA MINDRE I LUFTEN',W/2,H/2+6,mint)}
+ if(state==='done')treasure();else if(state==='crash'){r(W/2-85,H/2-30,170,54,dark);text(state==='done'?'SEGER! '+score+' / 36 STJÄRNOR':failed?'HÅL!':dead?'SPELET ÄR SLUT':blocked?'MISSAT HOPP!':'OJ! OLLE VÄLTE',W/2,H/2-10,gold);text(state==='done'?hits+'/'+zombies.length+(mode===2?' HAJAR   ':' ZOMBIER   ')+time.toFixed(1)+' s':failed?'TRYCK HOPPA VID SKYLTEN':dead?'GAS = SPELA OM NIVÅ '+(level+1):blocked?'GAS = FÖRSÖK SAMMA HOPP':'LUTA MINDRE I LUFTEN',W/2,H/2+6,mint)}
  $('hits').textContent='☠ '+hits+'/'+zombies.length;
  $('level').textContent='N'+(level+1)+'/4';$('speed').textContent=Math.round(v*.36)+' km/h';$('dist').textContent=Math.floor(Math.min(span,x-level*span)/10)+' m';$('bar').style.width=Math.min(100,(x-level*span)/span*100)+'%';$('score').textContent='★ '+score;
  let warn=state==='go'&&upcoming()&&!queued&&!jump;
@@ -499,7 +545,8 @@ function draw(){
  $('fire').classList.toggle('alert',!!guard||cave==='fight');
  $('jump').classList.toggle('alert',!!warn||cave==='edge');
  if(driving()||cave==='fight'){$('dist').textContent=Math.floor(road/10)+'/360 m';$('bar').style.width=road/36+'%'}
- $('note').textContent=state==='done'?'Skatten är din! • GAS för nytt spel':state==='ready'?'Besegra Lavakungen • Vinn skatten':dead?'Tryck GAS för tre nya hjärtan':state!=='go'?'Tryck GAS för att köra igen':cave==='edge'?'Tryck HOPPA för att dyka ner!':cave==='drop'?'Ner i Magmagrottan!':cave==='road'?'GAS • Kör över lavan till draken':cave==='exit'?'GAS • Ta rampen upp till Lavakungen':cave==='fight'?'Håll GAS + SKJUT mot Magmadräken!':cave==='rise'?'Upp till Lavakungen!':guard?'Vägen är spärrad • Håll SKJUT!':boss?'GAS för att väja • SKJUT för att träffa':warn?'⚠ TRYCK HOPPA NU!':boosts.some(p=>x>=p&&x<p+172)?'TURBORAMP!':queued?'HOPP LADDAT!':jump?'SUPERHOPP!':flash>0?toast:worlds[level]+' • Hopp '+cursor+'/'+targets.length
+ $('note').textContent=state==='done'?'Skatten är din! • GAS för nytt spel':state==='ready'?'Besegra Lavakungen • Vinn skatten':dead?'Tryck GAS för tre nya hjärtan':state!=='go'?'Tryck GAS för att köra igen':cave==='edge'?'Tryck HOPPA för att dyka ner!':cave==='drop'?'Ner i Magmagrottan!':cave==='road'?'GAS • Kör över lavan till draken':cave==='exit'?'GAS • Ta rampen upp till Lavakungen':cave==='fight'?'Håll GAS + SKJUT mot Magmadräken!':cave==='rise'?'Upp till Lavakungen!':guard?'Vägen är spärrad • Håll SKJUT!':boss?'GAS för att väja • SKJUT för att träffa':warn?'⚠ TRYCK HOPPA NU!':boosts.some(p=>x>=p&&x<p+172)?'TURBORAMP!':queued?'HOPP LADDAT!':jump?'SUPERHOPP!':flash>0?toast:worlds[level]+' • Hopp '+cursor+'/'+targets.length;
+ if(mode===2)$('note').textContent=$('note').textContent.replaceAll('GAS','SPRING').replace('Besegra Lavakungen • Vinn skatten','Skjut zombiehajarna!')
 }
 function resize(){let z=Math.min(c.clientWidth/282,c.clientHeight/196);c.width=Math.round(c.clientWidth/z);c.height=Math.round(c.clientHeight/z)}
 onresize=resize;resize();reset();let prev=0;
