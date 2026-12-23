@@ -1,4 +1,4 @@
-<!doctype html><html lang="sv"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover"><title>Olle • Ramp Rally ♫</title>
+<!doctype html><html lang="sv"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover"><title>Olle • Rock Rally ♫</title>
 <style>
 *{box-sizing:border-box;touch-action:none;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
 body{margin:0;background:#0b0820;color:white;font:bold 16px monospace;display:grid;grid-template-rows:1fr auto;height:100dvh;overflow:hidden}
@@ -134,20 +134,54 @@ function startMusic(){
  try{
  if(!audioCtx){
  audioCtx=new (window.AudioContext||window.webkitAudioContext)();
- master=audioCtx.createGain();master.gain.value=0;master.connect(audioCtx.destination)
+ master=audioCtx.createGain();master.gain.value=0;master.connect(audioCtx.destination);buildBand()
  }
  if(audioCtx.state!=='running')audioCtx.resume().catch(()=>{});
  }catch{musicOn=false;musicLabel()}
 }
-function tone(type,midi,at,len,vol,drop=false){
- let osc=audioCtx.createOscillator(),env=audioCtx.createGain();
- osc.type=type;osc.frequency.setValueAtTime(440*2**((midi-69)/12),at);
- if(drop)osc.frequency.exponentialRampToValueAtTime(48,at+.08);
- env.gain.setValueAtTime(.0001,at);env.gain.linearRampToValueAtTime(vol,at+.006);
- env.gain.exponentialRampToValueAtTime(.0001,at+len);
- osc.connect(env);env.connect(master);osc.start(at);osc.stop(at+len+.01)
+const kit={};
+function buildBand(){
+ const rate=24000;
+ function sample(name,length,fn){
+ let buf=audioCtx.createBuffer(1,Math.ceil(rate*length),rate),data=buf.getChannelData(0);
+ for(let i=0;i<data.length;i++){let t=i/rate;data[i]=fn(t)*Math.min(1,t*650,(data.length-i)/300)}
+ kit[name]=buf
+ }
+ let noise=()=>2*Math.random()-1,pi=2*Math.PI;
+ sample('kick',.4,t=>Math.sin(pi*(51*t+2.7*(1-Math.exp(-45*t))))*Math.exp(-11*t)+noise()*.3*Math.exp(-350*t));
+ let last=0;
+ for(let [name,d] of [['hat',.1],['crash',1.25],['snare',.32]]){
+ sample(name,d,t=>{
+ let n=noise(),hi=(n-last)*.5;last=n;
+ return name==='snare'?(.6*n+.45*Math.sin(pi*187*t))*Math.exp(-13*t):hi*Math.exp(-4*t/d)
+ })
+ }
+ for(let root of [38,40,41,43,45,46,47,48,50,52]){
+ let f=440*2**((root-69)/12);
+ sample('b'+root,.35,t=>Math.tanh(1.7*Math.sin(pi*f*.5*t)+.4*Math.sin(pi*f*t))*Math.exp(-5*t));
+ for(let type of ['chug','chord']){
+ let low=0,dc=0;
+ sample(type+root,type==='chug'?.14:.62,t=>{
+ let v=0;
+ for(let ratio of [1,1.499,2.003,1.005,1.506]){
+ let p=pi*f*ratio*t;
+ v+=Math.sin(p)+.42*Math.sin(2*p)+.26*Math.sin(3*p)+.18*Math.sin(5*p)
+ }
+ let dry=Math.tanh((v+noise()*Math.exp(-110*t))*1.6);
+ dc+=.024*(dry-dc);low+=.47*(dry-dc-low);
+ return low*Math.exp(-(type==='chug'?19:3.4)*t)
+ })
+ }
+ }
 }
-const lead=[[0,7,12,10,7,3,5,7],[3,7,12,15,14,10,7,5],[0,3,7,10,12,7,5,3],[7,10,14,12,10,5,2,-1]];
+function hit(key,at,level){
+ let src=audioCtx.createBufferSource(),amp=audioCtx.createGain();
+ src.buffer=kit[key];amp.gain.value=level;src.connect(amp);amp.connect(master);src.start(at)
+}
+const riff=[[40,0,40,40,43,0,40,0,45,0,0,43,40,0,38,0],
+ [40,40,0,40,47,0,45,0,43,0,40,40,38,0,43,0],
+ [45,0,45,45,48,0,45,0,50,0,0,48,45,0,43,0],
+ [40,40,40,0,41,0,40,40,43,0,41,0,40,40,38,0]];
 function musicTick(){
  if(!audioCtx||!master)return;
  let active=musicOn&&state==='go'&&!document.hidden,now=audioCtx.currentTime;
@@ -159,13 +193,16 @@ function musicTick(){
  if(nextBeat<now)nextBeat=now+.02;
  while(nextBeat<now+.105){
  let b=beat%16,bar=Math.floor(beat/16)%8,combat=!!(boss||guard);
- let root=(combat?[38,38,34,33]:[38,34,41,36])[bar%4],at=nextBeat;
- if(b%4===0)tone('sine',52,at,.16,.34,true);
- if(b%2===0)tone('triangle',root+(b%4?12:0),at,.23,.37);
- if(b%4===2)tone('square',91,at,.038,.023);
- if(b%2===0&&!(b===14&&bar%2))tone('square',62+lead[(bar+level)%4][b/2]+(combat?-12:0),at,.21,.076);
- if(b%4===3||combat&&b%2===1)tone('triangle',root+24+[0,7,12,7][Math.floor(b/4)],at,.13,.14);
- nextBeat+=15/(combat?152:126);beat++
+ let pattern=riff[combat?(bar%4===3?1:3):[0,1,0,2,0,1,2,1][bar]],root=pattern[b],at=nextBeat;
+ if(b===0||b===6||b===8||b===11||(combat&&[2,10,14].includes(b)))hit('kick',at,.85);
+ if(b===4||b===12||(bar===7&&b>=13))hit('snare',at,.66);
+ if(b===0&&bar%2===0)hit('crash',at,.38);
+ else if(b%2===0||combat)hit('hat',at,b%2?.09:.21);
+ if(root){
+ hit((pattern[b+1]||b===15?'chug':'chord')+root,at,.39);
+ hit('b'+root,at,.4)
+ }
+ nextBeat+=15/(combat?156:136);beat++
  }
 }
 $('sound').onclick=()=>{musicOn=!musicOn;try{localStorage.setItem('olle.music',musicOn?'on':'off')}catch{}musicLabel();startMusic();musicTick();$('sound').blur()};
