@@ -1,0 +1,170 @@
+SUND 0.3 · WINDOWS x64 · TESTVERSION
+====================================
+
+Sund är en fristående klient för Transmission 4.x med svensk vy.
+Samma Sund.exe används på servern och på den dator som fjärrstyr.
+Transmission och 7-Zip ingår inte. Programmet är osignerat.
+
+Börja här
+Kör först i vanligt användarläge om du vill testa utan installation.
+Du kan i stället välja tjänsteläge direkt om du vill använda samma
+inställningar efter omstart utan inloggning. Tjänsten har en egen
+konfiguration. Använd bara ett läge samtidigt på varje dator.
+Fjärråtkomst, diskspärr, uppackning, Plex och hastighetsstyrning
+är valbara. Befintliga inställningar från 0.2 läses vid uppgradering.
+
+På Windows-servern
+1. Kör Transmission och aktivera fjärråtkomst under Inställningar.
+   Låt 127.0.0.1 ansluta till RPC, normalt port 9091. Begränsa RPC
+   till lokala anslutningar och använd autentisering.
+2. Starta Sund.exe som vanlig användare. Edge öppnar appfönstret.
+   Om du stänger det kan du öppna http://127.0.0.1:9284/ igen.
+   Konsolfönstret måste vara igång för flöden och uppackning.
+3. Öppna Inställningar och fyll i RPC-uppgifterna om de behövs.
+   Välj nedladdningsmappar för TV och film på servern. Testa först
+   med en liten överföring som du har rätt att ladda ned.
+4. Lämna alternativ uppackningsmapp tom för uppackning bredvid arkivet.
+   Slå på automatiken och välj fördröjning. Standard är 30 sekunder
+   från upptäckt. Klienten kontrollerar normalt var fjärde sekund.
+   Lämna utrymme för både original och uppackade filer.
+
+Från en annan Windows-dator
+1. Aktivera fjärrstyrning i Sund på servern. Kopiera koden.
+   Tillåt bara TCP 9285 från dina egna datorer i brandväggen på
+   privat nät eller via VPN. Vidarebefordra inte portar på routern.
+2. Kör samma Sund.exe på den andra datorn. Transmission behövs bara
+   på servern. Klicka på datornamnet nere till vänster, ange serverns
+   namn eller IP utan port och klistra in koden. Välj Anslut.
+3. Kontrollera datornamnet före ändringar. Samma vyer, kommandon och
+   inställningar används i båda lägen. Filer som väljs i .torrent-
+   dialogen läses på klientdatorn. Nedladdning, RSS och uppackning
+   körs alltid på vald värd. Att byta session stoppar inte andra jobb.
+4. Koden ger full kontroll inklusive mappbläddring. Dela den säkert.
+   TLS-anslutningen jämför servercertifikatet med koden. Den gäller
+   efter omstart. Stäng av och aktivera igen för att byta kod på
+   servern. Alla sparade klienter behöver då parkopplas på nytt.
+   Stänger du av åtkomsten på distans måste den aktiveras lokalt.
+5. Ge anslutningen ett profilnamn för att spara den. Välj Vid start
+   för automatisk anslutning. När servern inte nås ligger profilen
+   kvar. Byt själv till Den här datorn om du vill styra den lokalt.
+   Profiler tillhör klienten där du väljer server. Sparade koder,
+   RSS-adresser, token och lösenord ingår i Windows DPAPI-skyddad
+   state.bin under %APPDATA%\Sund eller tjänstens datamapp.
+   I vanligt läge ska datorns lokala användare vara betrodda eftersom
+   det lokala webbgränssnittet är öppet på 127.0.0.1.
+   Äldre state.json ligger kvar i klartext om du har kört 0.2.
+   Skydda även den filen och dess säkerhetskopior.
+
+Valfri Windows-tjänst på servern
+1. Avsluta tidigare Sund-processer. Logga in med det konto som ska
+   öppna gränssnittet och kör PowerShell som administratör i den
+   uppackade mappen. Granska skriptet innan installation.
+      .\Installera-tjanst.ps1
+2. Skriptet registrerar Sund i Windows med automatisk start och
+   kontot LocalService. Det installerar inget i Transmission eller Plex
+   och ändrar inga brandväggsregler. Kör sedan Sund.exe utan höjda
+   rättigheter för att öppna den redan körande tjänsten.
+   Programmet ligger i %ProgramFiles%\Sund. Skydda hela datamappen
+   %ProgramData%\SundService inklusive dess lokala nyckel access.key.
+   Konfigurera RPC och flöden i tjänsten. Föregående användares
+   inställningar importeras inte till ett annat Windows-konto.
+3. Ge LocalService läsrätt på hämtade filer och ändringsrätt bara
+   där uppackning ska få skriva. Välj lokala enheter. Mappade
+   nätverksenheter i användarsessionen fungerar inte säkert i tjänsten.
+   Transmission måste också vara igång före inloggning om du vill
+   kunna ladda ned direkt efter omstart. Plex måste vara igång för
+   att synka eller styra hastigheten utifrån uppspelningar.
+4. Avinstallera från samma PowerShell-mapp som administratör med
+      .\Avinstallera-tjanst.ps1
+   Tjänsten stoppas och avregistreras. Programfiler, inställningar,
+   torrentdata och media lämnas kvar.
+
+RSS och mappar
+Använd RSS 2.0 eller Atom via offentlig HTTPS, även med nyckel i URL.
+Direktlänk till torrent eller magnet behövs. Cookies, inloggningssidor
+och interna nätadresser stöds inte. Upp till 250 poster per flöde.
+Kryssa för titlar och välj servermapp per rad. Aktivera automatisk hämtning
+för att använda grundregeln och valfritt antal serieregler. Grundregeln
+och varje serieregel är alternativ. Lämna grundregeln tom om bara
+serieregler ska gälla. Inom varje regel krävs alla sökord och inget
+undantagsord får finnas. Serieregler kan kräva HEVC, HDR och en
+viss upplösning samt utesluta Dolby Vision. Filtren tolkar titeln.
+Exempelvis matchar 2160p med HEVC och HDR även 4K HDR10 x265.
+Titlar utan de valda markörerna kan missas.
+Första hämtningen används som baslinje. Historiken delas mellan flöden
+och bygger på länken. Ändrade länkar kan tolkas som nya poster.
+Kontrollera misslyckade hämtningar och välj dem igen manuellt.
+
+S01E02, S01, 1x02 och Season 1 tyder på TV. Årtal antyder film.
+Manuellt tillagda okända namn föreslår Transmissions standardmapp.
+Vid automatisk träff stoppas okänd typ i För godkännande. Kryssa i
+önskad titel, välj mapp och klicka på Hämta valda eller Ignorera.
+Möjliga dubbletter stoppas också för granskning. Klienten jämför med
+Transmissions lista, tidigare jobb, RSS och valfritt Plex. Titlar,
+avsnittsnummer, årtal och upplösning tolkas från namn. Det här är
+en uppskattning och ingen fullständig kontroll av Plex-biblioteket.
+Godkänd högre upplösning läggs till separat, gamla filer tas inte bort.
+En ny version med samma länk räknas inte som en ny RSS-post. Förslaget baseras
+på titel, länk eller filnamn. En magnet utan namn kan behöva manuellt
+val. Mappval gäller nya överföringar.
+
+Uppackning och Plex
+ZIP är inbyggt. Installera en aktuell 7-Zip på servern för RAR,
+flerdelade RAR och 7z. Markera samtliga arkivdelar i Transmission.
+Använd endast betrodda arkiv. Stöd för vanliga mediafiler och
+undertexter, högst 100 GiB och 2 000 utdatafiler per jobb.
+Inga lösenord eller nästlade arkiv. Normalt hamnar filerna bredvid
+arkivet, även om arkiven ligger i olika mappar. Arkivets interna
+mappar behålls och befintliga filer skrivs aldrig över. Om du anger
+en alternativ målmapp används en undermapp per torrent.
+Avbrutna jobb kan lämna kvar tillfälliga .sund-mappar.
+Gamla färdiga arkiv kan startas manuellt under Uppackning & Plex.
+Plex-kontrollen varnar för bland annat fel säsongsnummer, skivavbilder
+och arkiv utan video. Den förutsäger inte Direct Play. Sund ändrar
+inga filnamn och tar aldrig bort original vid kvalitetsuppgradering.
+
+Plex och kvalitetsförslag
+Aktivera Plex i Inställningar och fyll i X-Plex-Token lokalt på
+servern eller via en parkopplad dator. Dela aldrig koden i chatten.
+Sund läser från 127.0.0.1 på port 32400. Anropen använder endast GET.
+Filmer och avsnitt indexeras vid start och var 30:e minut. Välj
+Synka nu under Uppackning & Plex för att uppdatera direkt. Vid fel
+väntar automatiska hämtningar tills synken fungerar. Manuell hämtning
+finns kvar. Filmer jämförs på titel och årtal, avsnitt på serienamn,
+säsong och avsnitt. Alternativa titlar och språk kan ge missar.
+När en regelträff har högre upplösning visas en avisering i klienten
+och en jämförelse under RSS. Det är du som väljer om den nya versionen
+ska hämtas. Upplösning är inte ett mått på bildkvalitet i alla lägen.
+Aktivitetsloggen visar de senaste 500 händelserna på den valda värden.
+
+Diskutrymme och hastigheter
+Aktivera diskkontroll och ange önskad reserv i GiB. Torrenter läggs
+då till pausade. Vid för lite utrymme kan du frigöra plats och välja
+Starta i Överföringar. Kontroll gäller Sund, inte externa klienter.
+Om storleken är okänd vid magnetstart kan några data hinna hämtas
+innan metadata kontrolleras. Jobb delar inget reserverat diskutrymme.
+För uppackning uppskattas en extra kopia av torrentens storlek.
+Faktiska storlekar kontrolleras också för varje uppackad fil.
+Aktivera schema och/eller begränsning under Plex-uppspelning. Ange
+kB/s ned och upp. Tiden gäller dagligen i serverns tidszon och kan
+passera midnatt. Uppspelningar kontrolleras var 15:e sekund. Gränser
+gäller hela Transmission-sessionen. Lägre aktiva gränser behålls.
+Stäng av Transmissions alternativa hastighetsläge om Sund ska styra.
+Ändra inte gränser parallellt i andra klienter. De tidigare värdena
+återställs när sista villkoret upphör. Ett abrupt avslut kan lämna
+gränser kvar tills Sund startas på nytt.
+
+Test och bygge
+Testad på Linux i Chromium med simulerade Transmission- och Plex-API:er,
+inklusive uppspelning, paginering, diskspärr och gränsåterställning.
+ZIP och 7z provades med riktiga arkiv. RAR, Windows-tjänsten,
+installationsskripten och riktiga Windows-servrar är inte körtestade.
+Sund täcker inte alla avancerade funktioner i Transmission Qt.
+Källkoden ligger i src. Med Go 1.26.5 i den mappen på Windows
+  go test -buildvcs=false -v
+  go build -buildvcs=false -trimpath -o Sund.exe .
+
+https://transmissionbt.com/
+https://www.7-zip.org/
+https://developer.plex.tv/pms/
+https://support.plex.tv/articles/204059436-finding-an-authentication-token-x-plex-token/

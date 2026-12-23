@@ -1,0 +1,37 @@
+# Sund
+
+Svensk Windows-klient för Transmission 4.x med RSS, automatisk uppackning och valfri Plex-koppling. Samma program styr en lokal dator eller en fjärrserver.
+
+**[Hämta Sund för Windows x64](https://github.com/lerutis/chatgpt-test/raw/refs/heads/main/sund/downloads/Sund-0.3-Windows-x64.zip)** · [Installationsguide](LAS-MIG.txt) · [Versionshistorik](CHANGELOG.md)
+
+## Kom igång
+
+1. Hämta Windows-paketet via länken ovan och packa upp det. Det innehåller en osignerad testversion.
+2. Aktivera RPC i Transmission på servern och tillåt anslutningar från 127.0.0.1. Standardporten är 9091.
+3. Kör Sund.exe. Ange RPC-uppgifterna under Inställningar och välj servermappar för film och TV.
+4. Lägg till ett RSS-flöde och prova manuella val innan du aktiverar regler. Första hämtningen används som baslinje.
+5. För fjärrstyrning aktiverar du funktionen på servern. Öppna samma program på den andra datorn och välj Byt session.
+
+Använd ett privat nät eller VPN. Skydda parkopplingskoden som ett administratörslösenord. Läs [guiden](LAS-MIG.txt) innan du installerar den valfria Windows-tjänsten. Transmission och 7-Zip installeras separat.
+
+## Bygg från källkod
+
+Använd Go 1.26.5. Från projektmappen på Windows kan du köra
+
+```powershell
+Set-Location src
+go test ./...
+go build -trimpath -ldflags="-s -w" -o ../Sund.exe .
+```
+
+På Linux kör byggskriptet testerna och korskompilerar Windows-programmet.
+
+```bash
+bash build.sh
+```
+
+Kontrollera hämtningen mot [SHA256SUMS.txt](downloads/SHA256SUMS.txt).
+
+## Teststatus
+
+Testat med simulerade Transmission- och Plex-API:er samt riktiga ZIP- och 7z-arkiv på Linux. Windows-tjänsten, RAR och anslutningar till riktiga Windows-servrar behöver verifieras. Använd bara material du har rätt att dela.

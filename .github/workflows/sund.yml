@@ -1,0 +1,50 @@
+name: Sund Windows
+on:
+  push:
+    branches: [main]
+    paths: ["sund/**", ".github/workflows/sund.yml"]
+  pull_request:
+    paths: ["sund/**", ".github/workflows/sund.yml"]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: sund/src/go.mod
+          cache-dependency-path: sund/src/go.sum
+      - run: bash sund/build.sh
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Sund-Windows
+          path: sund/dist/*
+          if-no-files-found: error
+  release:
+    if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request' && github.repository == 'lerutis/chatgpt-test'
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    concurrency: sund-release
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: Sund-Windows
+          path: dist
+      - name: Publicera första testversionen
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          set -euo pipefail
+          cd dist
+          sha256sum -c SHA256SUMS.txt
+          if ! gh release view sund-v0.3.0 >/dev/null 2>&1; then
+            gh release create sund-v0.3.0 Sund-0.3-Windows-x64.zip SHA256SUMS.txt --target "$GITHUB_SHA" --prerelease --title "Sund 0.3.0 · Windows x64" --notes "Osignerad testversion. Hämta Sund-0.3-Windows-x64.zip under Assets. Transmission 4.x krävs på servern. Se LAS-MIG.txt före installation."
+          fi
