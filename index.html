@@ -1,4 +1,4 @@
-<!doctype html><html lang="sv"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover"><title>Olle • Gruvkungen</title>
+<!doctype html><html lang="sv"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover"><title>Olle • Segerfesten</title>
 <style>
 *{box-sizing:border-box;touch-action:none;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
 body{margin:0;background:#0b0820;color:white;font:bold 16px monospace;display:grid;grid-template-rows:1fr auto auto;height:100dvh;overflow:hidden}
@@ -94,8 +94,44 @@ function reward(){
  state='done';wonAt=t;prize=100+score*5;bank+=prize;
  try{localStorage.setItem('olle.gold',String(bank))}catch{}
 }
+function celebration(age,u,w){
+ r(0,0,W,H,'#100d2e');
+ for(let i=0;i<80;i++)r((i*137.1)%W,(i*i*31.7)%H,1,1,Math.sin(age*3+i)>.7?'white':'#735da2');
+ const colors=[gold,mint,'#ff497d','#ad7aff','#62caff'];
+ for(let i=0;i<6;i++){
+ let tick=age-i*.36;if(tick<0)continue;
+ let f=tick%2.16,n=Math.floor(tick/2.16),side=i%2?1:-1;
+ let x0=u+side*(u-18),x1=u+side*(u-24)*(1-.29*((i+n)%3)),y1=H*(.07+.045*((i+2*n)%4));
+ let color=colors[(i+n)%5];
+ if(f<.69){
+ for(let j=0;j<12;j++){
+ let q=Math.max(0,(f-j*.012)/.69);
+ r(x0+(x1-x0)*q,H-(H-y1)*q*(1.6-.6*q),j?2:4,j?3:6,j===0?'white':j<5?gold:color)
+ }
+ }else{
+ let d=f-.69;
+ g.save();g.globalAlpha=Math.min(1,(1.47-d)*1.6);
+ for(let j=0;j<32;j++){
+ let a=j*Math.PI/16+n,dist=(j%2?33:57)*(1-Math.exp(-3*d));
+ let px=x1+Math.cos(a)*dist,py=y1+Math.sin(a)*dist+23*d*d;
+ r(px,py,3,3,j%3?color:gold);if(d<.8)r(px-Math.cos(a)*5,py-Math.sin(a)*5,2,2,'white')
+ }
+ g.restore()
+ }}
+ for(let side of [-1,1])for(let row=0;row<3;row++){
+ for(let offset=13;offset<u-110;offset+=23){
+ let i=row*7+offset*side,fy=w-7+row*34-7*Math.abs(Math.sin(age*5+i));
+ charlie(u+side*(u-offset),fy,false,i)
+ }}
+ for(let row=0;row<2;row++)for(let i=0;i<W/22+1;i++){
+ let px=i*22+row*11,py=H+6+row*21-7*Math.abs(Math.sin(age*5+i*.72+row));
+ charlie(px,py,false,i+row)
+ }
+ r(u-47,w-84,94,15,dark);text('HEJA OLLE!',u,w-73,mint)
+}
 function treasure(){
- let age=t-wonAt,open=Math.min(1,Math.max(0,(age-.4)*2)),u=Math.round(W/2),w=Math.round(H*.56);
+ let age=t-wonAt,open=Math.min(1,Math.max(0,(age-.4)*2)),u=Math.round(W/2),w=Math.round(H*.49);
+ celebration(age,u,w);
  g.save();g.translate(u,w);
  r(-101,-67,202,124,gold);r(-99,-65,198,120,dark);
  text('LAVAKUNGENS SKATT',0,-52,gold);
@@ -349,6 +385,16 @@ function pirate(z){
  let d=z.hit===null?0:t-z.hit,u=z.p-X;
  if(d>.64||u<-85||u>W+30)return;
  g.save();g.translate(Math.round(u+78*d),Math.round(Y-terrain(z.p)-20-245*d+356*d*d));
+ let impact=z.hit??z.bump;
+ if(impact!=null&&t-impact<.4){
+ let age=t-impact;
+ g.save();g.translate(-50*d,175*d-260*d*d);g.globalAlpha=Math.min(1,(.4-age)*6);
+ for(let i=0;i<(z.hit===null?7:16);i++){
+ let angle=i*2.4,speed=48+(i*29)%82;
+ r(Math.cos(angle)*speed*age,Math.sin(angle)*speed*age-53*age+230*age*age,2+i%3,3,i%2?'#ff253e':'#b00931')
+ }
+ g.restore()
+ }
  if(z.hit===null&&z.bump!==null){
  let elapsed=t-z.bump,bounce=Math.sin(Math.PI*Math.min(1,elapsed/.38));
  g.translate(12*bounce,-9*bounce);
