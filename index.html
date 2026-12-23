@@ -1,4 +1,4 @@
-<!doctype html><html lang="sv"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover"><title>Olle • Lavakungens skatt</title>
+<!doctype html><html lang="sv"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover"><title>Olle • Ramp Rally ♫</title>
 <style>
 *{box-sizing:border-box;touch-action:none;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
 body{margin:0;background:#0b0820;color:white;font:bold 16px monospace;display:grid;grid-template-rows:1fr auto;height:100dvh;overflow:hidden}
@@ -16,8 +16,9 @@ strong{display:inline-block;background:#241442;padding:4px 12px;letter-spacing:4
 @media(max-height:500px){#title{top:22%;text-align:left;padding-left:6%}strong{font-size:10px}nav{padding:6px 12px 10px}#note{bottom:2%}}
 #jump{background:#ffdf55;flex:1.35}#fire.alert,#jump.alert{background:white;outline:3px solid gold;color:#9e183c}#back{margin:0}nav{gap:5px}nav button{padding:0 2px;min-width:0}
 #fire{background:#ff985b;flex:1.55}#gas,#jump{flex:1.6}#brake{flex:1.35}nav{gap:4px;padding-inline:5px}nav button{font-size:clamp(10px,2.95vw,17px)}
+#sound{position:absolute;right:9px;top:56px;height:32px;padding:0 10px;font:700 13px monospace;background:#211641;color:#73ffdf;border:1px solid #73ffdf;box-shadow:none}
 </style>
-<main><canvas></canvas><div id="life" style="position:absolute;top:56px;left:8px;color:#ff5375;background:#100c29;font:bold 17px monospace;padding:2px 4px"></div><header><span id="level" style="color:#67fff3"></span><span id="speed">0 km/h</span><div id="track"><div id="bar"></div></div><span id="dist"></span><span id="hits" style="color:#afff59"></span><span id="score">★ 0</span><button id="reset" aria-label="Börja om">↻</button></header>
+<main><canvas></canvas><div id="life" style="position:absolute;top:56px;left:8px;color:#ff5375;background:#100c29;font:bold 17px monospace;padding:2px 4px"></div><header><span id="level" style="color:#67fff3"></span><span id="speed">0 km/h</span><div id="track"><div id="bar"></div></div><span id="dist"></span><span id="hits" style="color:#afff59"></span><span id="score">★ 0</span><button id="reset" aria-label="Börja om">↻</button></header><button id="sound" aria-label="Bakgrundsmusik" aria-pressed="true">♫ PÅ</button>
 <div id="title"><h1>OLLE</h1><strong>RAMP RALLY</strong></div><div id="note"></div></main>
 <nav><button id="front">↶ BAK</button><button id="back">↷ FRAM</button><button id="brake">BROMS</button><button id="fire">SKJUT</button><button id="jump">HOPPA</button><button id="gas">GAS »</button></nav>
 <script>
@@ -118,10 +119,58 @@ function reset(){prize=0;hearts=3;hurt=-10;guard=null;guards=["SKROTKÄFT","ISJ�
 function buttons(){for(let b of document.querySelectorAll('nav button'))b.classList.toggle('down',held(b.id))}
 function press(k,id){if(state==='done'&&t-wonAt<1.5)return;if(state==='done'||state==='crash'){if(id!=='gas')return;if(dead)retry();else if(state==='crash'&&blocked){x=targets[cursor]-225;if(boosts.some(p=>x>=p&&x<p+172))x=targets[cursor]-246;air=blocked=jump=queued=false;y=vy=v=spin=a=0;shot=null;flash=0}else reset()}if(id==='jump'&&state==='go'&&!boss){
  let p=upcoming();if(p)queued=p
-}if(id==='fire'){trigger=true;shot=null;blast=-1}keys.set(k,id);if(id==='gas'){state='go';$('title').hidden=true}buttons()}
+}if(id==='fire'){trigger=true;shot=null;blast=-1}keys.set(k,id);if(id==='gas'){state='go';startMusic();$('title').hidden=true}buttons()}
 function release(k){keys.delete(k);buttons()}
 for(let b of document.querySelectorAll('nav button')){b.onpointerdown=e=>{b.setPointerCapture(e.pointerId);press(e.pointerId,b.id)};b.onlostpointercapture=e=>release(e.pointerId)}
 $('reset').onclick=reset;
+let audioCtx,master,nextBeat=0,beat=0,musicOn=true,playing=false;
+try{musicOn=localStorage.getItem('olle.music')!=='off'}catch{}
+function musicLabel(){
+ $('sound').textContent=musicOn?'♫ PÅ':'♫ AV';
+ $('sound').ariaPressed=String(musicOn)
+}
+function startMusic(){
+ if(!musicOn||state!=='go')return;
+ try{
+ if(!audioCtx){
+ audioCtx=new (window.AudioContext||window.webkitAudioContext)();
+ master=audioCtx.createGain();master.gain.value=0;master.connect(audioCtx.destination)
+ }
+ if(audioCtx.state!=='running')audioCtx.resume().catch(()=>{});
+ }catch{musicOn=false;musicLabel()}
+}
+function tone(type,midi,at,len,vol,drop=false){
+ let osc=audioCtx.createOscillator(),env=audioCtx.createGain();
+ osc.type=type;osc.frequency.setValueAtTime(440*2**((midi-69)/12),at);
+ if(drop)osc.frequency.exponentialRampToValueAtTime(48,at+.08);
+ env.gain.setValueAtTime(.0001,at);env.gain.linearRampToValueAtTime(vol,at+.006);
+ env.gain.exponentialRampToValueAtTime(.0001,at+len);
+ osc.connect(env);env.connect(master);osc.start(at);osc.stop(at+len+.01)
+}
+const lead=[[0,7,12,10,7,3,5,7],[3,7,12,15,14,10,7,5],[0,3,7,10,12,7,5,3],[7,10,14,12,10,5,2,-1]];
+function musicTick(){
+ if(!audioCtx||!master)return;
+ let active=musicOn&&state==='go'&&!document.hidden,now=audioCtx.currentTime;
+ if(active!==playing){
+ playing=active;master.gain.setTargetAtTime(active ? .29 : 0,now,.012);
+ if(active){nextBeat=now+.035;beat=0}
+ }
+ if(!active||audioCtx.state!=='running')return;
+ if(nextBeat<now)nextBeat=now+.02;
+ while(nextBeat<now+.105){
+ let b=beat%16,bar=Math.floor(beat/16)%8,combat=!!(boss||guard);
+ let root=(combat?[38,38,34,33]:[38,34,41,36])[bar%4],at=nextBeat;
+ if(b%4===0)tone('sine',52,at,.16,.34,true);
+ if(b%2===0)tone('triangle',root+(b%4?12:0),at,.23,.37);
+ if(b%4===2)tone('square',91,at,.038,.023);
+ if(b%2===0&&!(b===14&&bar%2))tone('square',62+lead[(bar+level)%4][b/2]+(combat?-12:0),at,.21,.076);
+ if(b%4===3||combat&&b%2===1)tone('triangle',root+24+[0,7,12,7][Math.floor(b/4)],at,.13,.14);
+ nextBeat+=15/(combat?152:126);beat++
+ }
+}
+$('sound').onclick=()=>{musicOn=!musicOn;try{localStorage.setItem('olle.music',musicOn?'on':'off')}catch{}musicLabel();startMusic();musicTick();$('sound').blur()};
+musicLabel();
+document.onvisibilitychange=()=>{musicTick();if(!document.hidden)startMusic()};
 onkeydown=e=>{let id={ArrowLeft:'front',ArrowRight:'back',ArrowUp:'gas',ArrowDown:'brake',Space:'jump',KeyW:'gas',KeyF:'fire'}[e.code];if(id){e.preventDefault();if(!e.repeat)press(e.code,id)}if(e.code==='KeyR')reset()};
 onkeyup=e=>release(e.code);onblur=()=>{keys.clear();buttons()};
 function step(dt){
@@ -311,5 +360,5 @@ function draw(){
 }
 function resize(){let z=Math.min(c.clientWidth/282,c.clientHeight/196);c.width=Math.round(c.clientWidth/z);c.height=Math.round(c.clientHeight/z)}
 onresize=resize;resize();reset();let prev=0;
-function loop(now){let dt=Math.min(.06,(now-prev)/1000);prev=now;while(dt>0){let d=Math.min(dt,1/120);step(d);dt-=d}draw();requestAnimationFrame(loop)}requestAnimationFrame(loop)
+function loop(now){let dt=Math.min(.06,(now-prev)/1000);prev=now;while(dt>0){let d=Math.min(dt,1/120);step(d);dt-=d}musicTick();draw();requestAnimationFrame(loop)}requestAnimationFrame(loop)
 </script></html>
