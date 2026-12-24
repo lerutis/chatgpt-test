@@ -1,0 +1,8 @@
+/Boot/
+/Data/
+/Drivers/
+/ISO/
+/profile.json
+/*.exe
+/*.zip
+/SHA256SUMS.txt

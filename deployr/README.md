@@ -1,0 +1,65 @@
+# ◈ Deployr · Windows 11 över nätverket
+
+**F12, en kopp kaffe och förhoppningsvis ett USB-minne mindre i tvättmaskinen.**
+
+[Hämta testversionen](https://github.com/lerutis/chatgpt-test/releases/tag/deployr-v0.1.0) · [Se hur den byggs](https://github.com/lerutis/chatgpt-test/actions/workflows/deployr.yml) · [MIT](LICENSE)
+
+Deployr körs bredvid Plex på en Windows-dator. Du väljer Windows-utgåva och favoritprogram i webbläsaren. Laptopen hämtar installationsfilerna över kabel. Din router fortsätter dela ut adresser.
+
+> **0.1 är en osignerad labbversion.** Börja med en tom UEFI-VM. Hela kedjan med fysisk PXE, Secure Boot, ADK och installation behöver verifieras. Gör backup före skarpt test. **Bekräftelsen på klienten raderar hela disken, inklusive återställningspartitioner.** Om nätet dör efter raderingen är gamla Windows redan borta.
+
+## Första kvällen
+
+1. Använd en Windows x64-server med en privat, stabil IPv4-adress. Installera [Windows ADK med Deployment Tools och separat WinPE-tillägg](https://learn.microsoft.com/windows-hardware/get-started/adk-install) för Windows 11 x64 i standardmappen. Använd en uppdaterad ADK med stöd för /bootex. Räkna med 30 GB ledigt plus drivrutiner. Ladda ned en [officiell Windows 11-ISO](https://www.microsoft.com/software-download/windows11), gärna svensk.
+2. Packa upp ZIP i en egen administratörsskyddad mapp på NTFS, exempelvis C:\Deployr. Undvik delade eller skrivbara mappar. Kontrollera ZIP med Get-FileHash mot SHA256SUMS.txt. Kör Deployr.exe som administratör. Håll konsolen öppen. Kontrollpanelen är lokal på http://127.0.0.1:8787/.
+3. Lägg ISO-filen i ISO. Välj LAN-adress och klicka **Visa utgåvor**. Läs index i loggen. Index 1 kan mycket väl vara Home. Windows Pro uppstår tyvärr inte genom positivt tänkande.
+4. Välj index och program. Lägg vid behov till INF-drivrutiner enligt nedan. Klicka **Bygg startmiljö**. Första bygget hämtar [signerad iPXE](https://ipxe.org/secboot) och [wimboot](https://github.com/ipxe/wimboot) från respektive projekts senaste GitHub-release. Utdata visas när bygget avslutats. Bygg om vid ändrad IP, ISO, drivrutin eller profil. Stäng aldrig av under DISM-montering.
+5. Klicka **Starta PXE** på ett isolerat testnät med befintlig DHCP. Tillåt Deployr.exe i Windows-brandväggen enbart för det privata testnätet. Inkommande UDP 67, 69, 4011 och TCP 8788 används. TFTP svarar från dynamisk UDP-port. Ingen portvidarebefordran. Stäng med Ctrl+C efter sista installationen. Starta om appen för att ändra ett aktivt bygge.
+
+## Första provet kostar noll diskar
+
+Skapa en tom generation 2-VM med UEFI, TPM 2.0, minst 8 GB RAM, en tom 100 GB virtuell disk och anslutning till testnätet. Montera Data/Deployr.iso, välj DVD som tillfällig startenhet och håll servern igång. ISO:n startar bara WinPE. Resten hämtas från servern.
+
+När modell, utgåva, serveradress och disk visas, **tryck Enter utan att skriva något**. Då stoppas flödet före DiskPart. Skriv wpeutil shutdown för att stänga av. Prova därefter F12 → UEFI IPv4 via kabel på samma sätt. Du kan också skriva reserv-ISO:n till ett separat USB med ett lämpligt verktyg. Det raderar USB-minnet.
+
+## När du faktiskt vill installera
+
+Anslut laddaren. Koppla bort externa diskar. Kontrollera säkerhetskopian, exakt modell, serienummer och storlek. Klienten kräver en enda synlig intern disk av en godkänd busstyp och minst 64 GiB. Fel eller tom kod avbryter. **Skriv bara den visade RADERA-koden på en disk som får tömmas helt.**
+
+Deployr skapar GPT, EFI, MSR, Windows och återställningspartition, hämtar WIM och drivrutiner, kontrollerar SHA-256, kör DISM och BCDBoot och startar om. Använd engångsstart för att slippa en ny F12-runda. Välj Windows Boot Manager vid behov. Slutför Windows vanliga kontoguide. Du behöver en giltig licens och kompatibel hårdvara.
+
+Vid första administratörsinloggningen körs finish.ps1. Hemma, Gaming och Rent väljer programpaket. Kryssrutorna för Windows är separata. WinGet accepterar villkoren för valda paket och kan visa UAC. Internet och App Installer behövs. Windows Update-valet öppnar inställningarna. Kontrollera uppdateringar själv. Loggen ligger i %TEMP%\Deployr.log. Vid sen WinGet-registrering kan du köra C:\Deployr\finish.ps1 igen via PowerShell. Vissa skrivbordsval syns efter utloggning.
+
+## Drivrutiner utan gissningslek
+
+| Mapp | Vad hamnar där? |
+| --- | --- |
+| Drivers/WinPE | Ethernet, USB-C-nätverk och lagring som behövs redan vid start. Installeras också i Windows. |
+| Drivers/Common | Signerade INF-paket som passar alla dina datorer. |
+| Drivers/Modellnamn | Paket för exakt modell från Win32_ComputerSystem.Model. |
+
+Kör export.ps1 som administratör i en tom mapp på en fungerande dator. Kopiera modellmappen som skapas till Drivers på servern. Skriptet exporterar tredjepartsdrivrutiner ur Driver Store, inklusive tillhörande filer. Behåll mappstrukturen. Packa upp CAB och ZIP själv. OEM-appar och BIOS ingår inte. Hela Drivers skickas till varje klient. Lägg aldrig andra filer eller hemligheter där.
+
+## När F12 bara ger dig en svart skärm
+
+| Symtom | Prova detta |
+| --- | --- |
+| Inget alls i loggen | Kontrollera kabel, UEFI Network Stack, PXE-kompatibel adapter, brandvägg och samma VLAN. Inget DHCP-relä stöds. |
+| Port upptagen | Stoppa konkurrerande PXE-program. Stäng inte av routerns DHCP. |
+| Security Violation | Firmware måste lita på signerad tredjeparts-UEFI för iPXE. Prova Microsofts WinPE-reserv-ISO med rätt CA för datorn. /bootex gäller reservmediet och installerad boot manager. Det ändrar inte firmware. |
+| Ingen SSD | Lägg rätt VMD/RST-drivrutin i Drivers/WinPE och bygg om. |
+| Fel hash | Kontrollera nät och lagring. Använd aktuell reserv-ISO och ett komplett nytt bygge. |
+| Ingen klientstatus efter filöverföring | Serverloggen visar förfrågningar, inte en verifierad installationsprocent. Läs klientens konsol. |
+
+## Öppet bygge och gränser
+
+Servern använder Go-standardbiblioteket, ingen extern databas eller molninloggning. Bygg från deployr-mappen med Go enligt go.mod.
+
+~~~powershell
+go test ./...
+go build -buildvcs=false -trimpath -ldflags="-s -w" -o Deployr.exe .
+~~~
+
+Den här versionen har en profil och körs i förgrunden. Ingen fjärradmin, automatisk OEM-hämtning, BIOS-flashning, BitLocker-hantering eller helautomatisk kontoguide. Testa helst en klient i taget. Använd bara ett separat betrott nät. ProxyDHCP lyssnar på alla kort för initial broadcast. Undvik flera aktiva LAN. TFTP och HTTP saknar autentisering och kryptering. Alla i subnätet kan hämta installationsmaterialet. Hashvärden i WinPE upptäcker filfel men autentiserar inte själva nätstarten. Secure Boot gör inte HTTP säkert.
+
+MIT-licensen omfattar Deployrs egen kod. Go, iPXE, wimboot, Microsofts verktyg, Windows, program och drivrutiner har egna licenser. De lokala installationsfilerna ingår inte i repot. Skicka gärna en issue med modell, adapter och sista fungerande steg. Maskera serienummer, MAC-adresser och privata nätuppgifter. Bonuspoäng om du även berättar vilken kopp kaffe som hann kallna.
