@@ -81,3 +81,20 @@ func TestTFTP(t *testing.T) {
 		t.Fatal("missing ACK")
 	}
 }
+
+func TestMissingBuild(t *testing.T) {
+	t.Chdir(t.TempDir())
+	if err := os.Mkdir("Data", 0700); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile("Data/ready.json", []byte("{}"), 0600); err != nil {
+		t.Fatal(err)
+	}
+	req := httptest.NewRequest("GET", "http://127.0.0.1:8787/state", nil)
+	req.Header.Set("X-Deployr", token)
+	w := httptest.NewRecorder()
+	admin(w, req)
+	if !bytes.Contains(w.Body.Bytes(), []byte("\"ready\":false")) {
+		t.Fatal(w.Body.String())
+	}
+}

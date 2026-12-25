@@ -1,7 +1,7 @@
 <!doctype html><html lang="sv"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Deployr • Windows 11</title>
 <style>
 *{box-sizing:border-box}body{background:#0b1117;color:#f1f6fa;font:15px/1.5 system-ui;margin:0}main{max-width:970px;margin:auto;padding:28px 20px}header,.row{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}header{font-weight:750;font-size:23px;margin-bottom:38px}i{font-style:normal;color:#63e7bf}small,p,summary{color:#a6b8c6}small{font-size:13px;font-weight:500}#status{border:1px solid #364553;border-radius:20px;padding:6px 14px}h1{font-size:clamp(28px,5vw,43px);letter-spacing:-1.6px;line-height:1.13;margin:0}h2{font-size:18px;margin:0 0 15px}section{border:1px solid #2a3844;border-radius:17px;background:#131d27;padding:22px;margin-top:16px}button,select,input[type=number]{background:#202f3e;border:1px solid #344757;border-radius:9px;color:white;font:inherit;padding:10px 14px;max-width:100%}button,summary,label{cursor:pointer}button{font-weight:600}button:hover{border-color:#63e7bf}button:disabled{opacity:.42;cursor:default}#start{background:#66eac1;color:#05251d}.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(178px,1fr));gap:12px}select,input[type=number]{display:block;width:100%;margin-top:5px}input{accent-color:#58d4ae}pre{white-space:pre-wrap;overflow-wrap:anywhere;max-height:230px;overflow:auto;color:#a6d9cd;font-size:13px}summary{padding-top:10px}code{overflow-wrap:anywhere;color:#89eaca}#error{color:#ffc792}fieldset{padding:0;border:0;margin:0;min-width:0}b{color:#66eac1;margin-right:10px}details p{font-size:14px}
-</style><main><header><span><i>◈</i> Deployr <small> / 0.1 alpha</small></span><small id="status">Ansluter …</small></header>
+</style><main><header><span><i>◈</i> Deployr <small> / 0.2 alpha</small></span><small id="status">Ansluter …</small></header>
 <h1>Ny dator. Samma favoriter.</h1><p>Windows 11 &nbsp; / &nbsp; UEFI x64 &nbsp; / &nbsp; Lokalt nätverk</p>
 <fieldset id="setup"><section><h2><b>01</b> Välj källa</h2>
 <div class="grid"><label>Serverns LAN-adress<select id="IP"></select></label><label>Windows 11<select id="ISO"></select></label><label>Utgåvans index<input id="Index" type="number" min="1" max="100" value="1"></label></div>
@@ -12,7 +12,7 @@
 <p>Valda program installeras med WinGet och deras villkor godkänns automatiskt.</p><div id="apps" class="grid"></div>
 <hr style="border:0;border-top:1px solid #2a3844;margin:20px 0"><div class="grid">
 <label><input type="checkbox" id="Dark"> Mörkt läge</label><label><input type="checkbox" id="Left"> Start till vänster</label><label><input type="checkbox" id="Extensions"> Visa filändelser</label><label><input type="checkbox" id="Updates"> Öppna Windows Update</label></div></section>
-<section><h2><b>03</b> Förbered nätverket</h2><p>Bygget sparar valen och hämtar iPXE och wimboot första gången. Starta bara på ett betrott, isolerat LAN. Radering kräver bekräftelse på måldatorn.</p>
+<section><h2><b>03</b> Förbered nätverket</h2><p>Loggen visas nedan och sparas i Data/Deployr.log. Bygget sparar valen och hämtar iPXE och wimboot första gången. Starta bara på ett betrott, isolerat LAN. Radering kräver bekräftelse på måldatorn.</p>
 <div class="row"><button id="build">Bygg startmiljö</button><button id="start" disabled>Starta PXE →</button></div></section></fieldset>
 <p id="error" role="alert"></p><section><h2>Händelser</h2><pre id="events">Väntar på första jobbet.</pre></section><p>Stäng alla tjänster med Ctrl+C i konsolen.</p></main>
 <script>
@@ -38,10 +38,10 @@ if(JSON.stringify(Array.from(el.options,x=>x.value))!==JSON.stringify(list||[]))
 }
 if(first){$('Index').value=p.Index;for(const id of flags)$(id).checked=p[id];select(p.Apps||[]);first=false}
 $('folder').textContent=s.folder+'/ISO'
-$('status').textContent=s.online?'● PXE aktiv':s.busy?'◌ Arbetar …':s.ready?'✓ Bygge klart':'○ PXE av'
+$('status').textContent=s.online?'● PXE aktiv':s.busy?'◌ Arbetar '+s.elapsed+' s':s.jobError?'Byggfel':s.ready?'✓ Bygge klart':'○ PXE av'
 $('setup').disabled=s.busy||s.online
 ready=s.ready?JSON.stringify(s.saved):'';update()
-if(s.events){let el=$('events'),v=s.events.join('\n');if(el.textContent!==v){el.textContent=v;el.scrollTop=el.scrollHeight}}
+if(s.jobError)$('error').textContent=s.jobError; if(s.events){let el=$('events'),v=s.events.join('\n');if(el.textContent!==v){el.textContent=v;el.scrollTop=el.scrollHeight}}
 }catch(e){$('status').textContent='Ingen kontakt';$('setup').disabled=true}
 }
 for(const id of ['build','start','inspect'])$(id).onclick=async()=>{

@@ -26,11 +26,39 @@ mkdir Drivers\WinPE,Drivers\Common,Fixture\sources | Out-Null
 Check 'fixture export'
 & "$tools\oscdimg.exe" -m -o -u2 Fixture ISO\test.iso
 Check oscdimg
-@{IP='192.168.10.5';ISO='test.iso';Index=1;Apps=@();BootEx=$true} | ConvertTo-Json | Set-Content profile.json -Encoding UTF8
-& powershell.exe -NoProfile -NonInteractive -ExecutionPolicy Bypass -File .\build.ps1 -Inspect
-Check inspect
-& powershell.exe -NoProfile -NonInteractive -ExecutionPolicy Bypass -File .\build.ps1
-Check build
+$uri='http://127.0.0.1:8787'
+$proc=Start-Process "$lab\Deployr.exe" -WorkingDirectory $lab -PassThru
+try {
+    Start-Sleep 3
+    $html=(Invoke-WebRequest "$uri/" -UseBasicParsing).Content
+    if($html -notmatch "'X-Deployr':'([0-9a-f]{32})'"){throw 'No token'}
+    $headers=@{'X-Deployr'=$Matches[1]}
+    function State {Invoke-RestMethod "$uri/state" -Headers $headers}
+    $ip=(State).ips | Select-Object -First 1
+    if(!$ip){throw 'Missing private IPv4'}
+    function Job([string]$path,[int]$index){
+        $body=@{IP=$ip;ISO='test.iso';Index=$index;Apps=@();BootEx=$true} | ConvertTo-Json
+        Invoke-RestMethod "$uri/$path" -Method Post -Headers $headers -Body $body -ContentType 'application/json' | Out-Null
+        $seen=$false
+        do {
+            Start-Sleep 1
+            $s=State
+            if($s.busy -and ($s.events -match '>> ')){$seen=$true}
+        } while($s.busy)
+        if($index -eq 99){
+            if(!$s.jobError -or $s.ready){throw 'Bad index accepted'}
+            Write-Host 'PASS invalid index'
+        } elseif($s.jobError -or ($path -eq 'build' -and (!$s.ready -or !$seen))){
+            throw "Build or live logging failed $($s.jobError)"
+        }
+    }
+    Job 'inspect' 1
+    Job 'build' 99
+    Job 'build' 1
+} finally {
+    if(!$proc.HasExited){Stop-Process -Id $proc.Id}
+    if(Test-Path Data\Deployr.log){Get-Content Data\Deployr.log | Where-Object {$_ -match '>> |ERROR|Ready:|failed|^At |^Image |^Running '}}
+}
 foreach($file in 'Data\ready.json','Data\boot.wim','Data\install.wim','Data\drivers.zip','Data\Deployr.iso','Boot\snponly.efi','Boot\snponly-shim.efi'){
     if(!(Test-Path $file)){throw "Missing $file"}
 }

@@ -2,18 +2,22 @@
 
 **F12, en kopp kaffe och förhoppningsvis ett USB-minne mindre i tvättmaskinen.**
 
-[Hämta testversionen](https://github.com/lerutis/chatgpt-test/releases/tag/deployr-v0.1.0) · [Se hur den byggs](https://github.com/lerutis/chatgpt-test/actions/workflows/deployr.yml) · [MIT](LICENSE)
+[Hämta testversionen](https://github.com/lerutis/chatgpt-test/releases/tag/deployr-v0.2.0) · [Se hur den byggs](https://github.com/lerutis/chatgpt-test/actions/workflows/deployr.yml) · [MIT](LICENSE)
 
 Deployr körs bredvid Plex på en Windows-dator. Du väljer Windows-utgåva och favoritprogram i webbläsaren. Laptopen hämtar installationsfilerna över kabel. Din router fortsätter dela ut adresser.
 
-> **0.1 är en osignerad labbversion.** Börja med en tom UEFI-VM. Hela kedjan med fysisk PXE, Secure Boot, ADK och installation behöver verifieras. Gör backup före skarpt test. **Bekräftelsen på klienten raderar hela disken, inklusive återställningspartitioner.** Om nätet dör efter raderingen är gamla Windows redan borta.
+> **0.2 är en osignerad labbversion.** Börja med en tom UEFI-VM. Hela kedjan med fysisk PXE, Secure Boot, ADK och installation behöver verifieras. Gör backup före skarpt test. **Bekräftelsen på klienten raderar hela disken, inklusive återställningspartitioner.** Om nätet dör efter raderingen är gamla Windows redan borta.
+
+## Uppgradera från 0.1
+
+Avsluta den gamla appen efter att DISM har avslutats. Packa upp i en ny tom mapp. Flytta bara ISO och Drivers. Bygg på nytt. Kör Deployr.exe som administratör. Programmet kör PowerShell självt. build.ps1 kräver en sparad profil, client.ps1 är endast för WinPE och finish.ps1 är för måldatorn.
 
 ## Första kvällen
 
 1. Använd en Windows x64-server med en privat, stabil IPv4-adress. Installera [Windows ADK med Deployment Tools och separat WinPE-tillägg](https://learn.microsoft.com/windows-hardware/get-started/adk-install) för Windows 11 x64 i standardmappen. Använd en uppdaterad ADK med stöd för /bootex. Räkna med 30 GB ledigt plus drivrutiner. Ladda ned en [officiell Windows 11-ISO](https://www.microsoft.com/software-download/windows11), gärna svensk.
 2. Packa upp ZIP i en egen administratörsskyddad mapp på NTFS, exempelvis C:\Deployr. Undvik delade eller skrivbara mappar. Kontrollera ZIP med Get-FileHash mot SHA256SUMS.txt. Kör Deployr.exe som administratör. Håll konsolen öppen. Kontrollpanelen är lokal på http://127.0.0.1:8787/.
 3. Lägg ISO-filen i ISO. Välj LAN-adress och klicka **Visa utgåvor**. Läs index i loggen. Index 1 kan mycket väl vara Home. Windows Pro uppstår tyvärr inte genom positivt tänkande.
-4. Välj index och program. Lägg vid behov till INF-drivrutiner enligt nedan. Klicka **Bygg startmiljö**. Första bygget hämtar [signerad iPXE](https://ipxe.org/secboot) och [wimboot](https://github.com/ipxe/wimboot) från respektive projekts senaste GitHub-release. Utdata visas när bygget avslutats. Bygg om vid ändrad IP, ISO, drivrutin eller profil. Stäng aldrig av under DISM-montering.
+4. Välj index och program. Lägg vid behov till INF-drivrutiner enligt nedan. Klicka **Bygg startmiljö**. Första bygget hämtar [signerad iPXE](https://ipxe.org/secboot) och [wimboot](https://github.com/ipxe/wimboot) från respektive projekts senaste GitHub-release. Händelser visas löpande. Vid fel finns hela loggen i Data/Deployr.log. Leta efter ERROR och stegnamnet. Dela bara den relevanta delen utan privata sökvägar. Bygg om vid ändrad IP, ISO, drivrutin eller profil. Stäng aldrig av under DISM-montering.
 5. Klicka **Starta PXE** på ett isolerat testnät med befintlig DHCP. Tillåt Deployr.exe i Windows-brandväggen enbart för det privata testnätet. Inkommande UDP 67, 69, 4011 och TCP 8788 används. TFTP svarar från dynamisk UDP-port. Ingen portvidarebefordran. Stäng med Ctrl+C efter sista installationen. Starta om appen för att ändra ett aktivt bygge.
 
 ## Första provet kostar noll diskar

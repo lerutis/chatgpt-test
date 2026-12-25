@@ -1,10 +1,12 @@
 package main
 
 import (
+	"bufio"
 	"crypto/rand"
 	"embed"
 	"encoding/hex"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"io"
 	"log"
@@ -14,16 +16,19 @@ import (
 	"os/exec"
 	"path/filepath"
 	"runtime"
+	"sort"
 	"strings"
 	"sync"
 	"time"
 )
 
-//go:embed *.ps1 index.html
+//go:embed build.ps1 finish.ps1 client.ps1 export.ps1 index.html
 var files embed.FS
 var lock sync.Mutex
 var history []string
 var busy, online bool
+var jobError string
+var started time.Time
 var token = func() string {
 	b := make([]byte, 16)
 	if _, e := rand.Read(b); e != nil {
@@ -84,7 +89,7 @@ func main() {
 		log.Fatal(e)
 	}
 	url := "http://127.0.0.1:8787/"
-	fmt.Println("Deployr 0.1 |", url, "| Ctrl+C stops all services")
+	fmt.Println("Deployr 0.2 |", url, "| Ctrl+C stops all services")
 	if runtime.GOOS == "windows" {
 		exec.Command("rundll32.exe", "url.dll,FileProtocolHandler", url).Start()
 	}
@@ -114,6 +119,7 @@ func admin(w http.ResponseWriter, r *http.Request) {
 		for k := range networks() {
 			ips = append(ips, k)
 		}
+		sort.Strings(ips)
 		list, _ := os.ReadDir("ISO")
 		for _, f := range list {
 			if !f.IsDir() && strings.HasSuffix(strings.ToLower(f.Name()), ".iso") {
@@ -122,8 +128,8 @@ func admin(w http.ResponseWriter, r *http.Request) {
 		}
 		b, _ := os.ReadFile("Data/ready.json")
 		var saved Profile
-		json.Unmarshal(b, &saved)
-		json.NewEncoder(w).Encode(map[string]any{"profile": profile, "saved": saved, "ips": ips, "isos": isos, "events": history, "busy": busy, "online": online, "ready": len(b) > 0, "folder": mustDir()})
+		valid := json.Unmarshal(b, &saved) == nil && artifactsReady()
+		json.NewEncoder(w).Encode(map[string]any{"profile": profile, "saved": saved, "ips": ips, "isos": isos, "events": history, "busy": busy, "online": online, "ready": valid, "jobError": jobError, "elapsed": int(time.Since(started).Seconds()), "folder": mustDir()})
 		return
 	}
 	if r.Method != "POST" || busy || online {
@@ -133,7 +139,7 @@ func admin(w http.ResponseWriter, r *http.Request) {
 	if r.URL.Path == "/start" {
 		var saved Profile
 		b, e := os.ReadFile("Data/ready.json")
-		if e != nil || json.Unmarshal(b, &saved) != nil || networks()[saved.IP] == nil {
+		if e != nil || json.Unmarshal(b, &saved) != nil || networks()[saved.IP] == nil || !artifactsReady() {
 			http.Error(w, "Bygg om med ett aktivt LAN.", 400)
 			return
 		}
@@ -158,22 +164,83 @@ func admin(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, e.Error(), 500)
 		return
 	}
+	if r.URL.Path == "/build" {
+		if err := os.Remove("Data/ready.json"); err != nil && !errors.Is(err, os.ErrNotExist) {
+			http.Error(w, err.Error(), 500)
+			return
+		}
+	}
+	jobError = ""
+	started = time.Now()
 	profile = p
 	busy = true
 	go func(inspect bool) {
 		defer func() { lock.Lock(); busy = false; lock.Unlock() }()
-		args := []string{"-NoProfile", "-NonInteractive", "-ExecutionPolicy", "Bypass", "-File", "build.ps1"}
-		if inspect {
-			args = append(args, "-Inspect")
+		if err := runScript(inspect); err != nil {
+			if !inspect {
+				os.Remove("Data/ready.json")
+			}
+			report("Avbrutet: " + err.Error())
+			lock.Lock()
+			jobError = "Misslyckades. Läs första felet i händelserna eller Data/Deployr.log. " + err.Error()
+			lock.Unlock()
+		} else if inspect {
+			report("ISO analyserad. Välj rätt index ovan.")
 		} else {
-			os.Remove("Data/ready.json")
-		}
-		report("Öppnar ISO …")
-		out, e := exec.Command("powershell.exe", args...).CombinedOutput()
-		report(string(out))
-		if e != nil {
-			report("Avbrutet: " + e.Error())
+			report("Startmiljön är klar.")
 		}
 	}(r.URL.Path == "/inspect")
 }
 func mustDir() string { s, _ := os.Getwd(); return s }
+
+func artifactsReady() bool {
+	for _, file := range []string{"Data/boot.wim", "Data/install.wim", "Data/drivers.zip", "Data/wimboot", "Data/Deployr.iso", "Boot/snponly.efi", "Boot/snponly-shim.efi", "Boot/autoexec.ipxe", "Data/build-v2.ok"} {
+		if i, e := os.Stat(file); e != nil || !i.Mode().IsRegular() || i.Size() == 0 {
+			return false
+		}
+	}
+	return true
+}
+
+func runScript(inspect bool) error {
+	f, e := os.OpenFile("Data/Deployr.log", os.O_CREATE|os.O_APPEND|os.O_WRONLY, 0600)
+	if e != nil {
+		return e
+	}
+	defer f.Close()
+	fmt.Fprintln(f, time.Now().Format(time.RFC3339), "Deployr 0.2 Inspect =", inspect)
+	args := []string{"-NoLogo", "-NoProfile", "-NonInteractive", "-ExecutionPolicy", "Bypass", "-File", filepath.Join(mustDir(), "build.ps1")}
+	if inspect {
+		args = append(args, "-Inspect")
+	}
+	cmd := exec.Command(filepath.Join(os.Getenv("SystemRoot"), "System32", "WindowsPowerShell", "v1.0", "powershell.exe"), args...)
+	pipe, e := cmd.StdoutPipe()
+	if e != nil {
+		return e
+	}
+	cmd.Stderr = cmd.Stdout
+	if e = cmd.Start(); e != nil {
+		return e
+	}
+	scan := bufio.NewScanner(io.TeeReader(pipe, f))
+	scan.Buffer(make([]byte, 65536), 4<<20)
+	for scan.Scan() {
+		if line := strings.TrimSpace(scan.Text()); line != "" {
+			report(line)
+		}
+	}
+	if scan.Err() != nil {
+		io.Copy(io.Discard, pipe)
+	}
+	err := cmd.Wait()
+	if scan.Err() != nil {
+		return scan.Err()
+	}
+	if err != nil {
+		return err
+	}
+	if !inspect && !artifactsReady() {
+		return errors.New("Bygget saknar startfiler")
+	}
+	return nil
+}
