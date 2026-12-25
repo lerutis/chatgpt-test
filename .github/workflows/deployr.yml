@@ -31,32 +31,6 @@ jobs:
           }
       - run: go test -v ./...
       - run: go build -buildvcs=false -trimpath -ldflags="-s -w" -o Deployr.exe .
-      - name: Package
-        run: |
-          Compress-Archive Deployr.exe,README.md,LICENSE,export.ps1 Deployr-0.1-Windows-x64.zip
-          $f = Get-FileHash Deployr-0.1-Windows-x64.zip
-          "$($f.Hash)  Deployr-0.1-Windows-x64.zip" | Set-Content SHA256SUMS.txt -Encoding Ascii
-      - uses: actions/upload-artifact@v4
-        with:
-          name: deployr-windows
-          path: |
-            deployr/Deployr-0.1-Windows-x64.zip
-            deployr/SHA256SUMS.txt
-  release:
-    if: github.repository == 'lerutis/chatgpt-test' && github.ref == 'refs/heads/main'
-    needs: build
-    permissions:
-      contents: write
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/download-artifact@v4
-        with:
-          name: deployr-windows
-      - env:
-          GH_TOKEN: ${{ github.token }}
-          GH_REPO: ${{ github.repository }}
-        run: |
-          sha256sum -c SHA256SUMS.txt
-          if ! gh release view deployr-v0.1.0 >/dev/null 2>&1; then
-            gh release create deployr-v0.1.0 Deployr-0.1-Windows-x64.zip SHA256SUMS.txt --target "$GITHUB_SHA" --prerelease --title "Deployr 0.1 • Windows x64" --notes "Osignerad labbversion. Läs deployr/README.md. Prova först i en tom VM. Bekräftad installation raderar hela måldisken."
-          fi
+      - name: Exercise Windows PowerShell with real ADK and generated WinPE fixture
+        timeout-minutes: 25
+        run: .\tests\windows.ps1
