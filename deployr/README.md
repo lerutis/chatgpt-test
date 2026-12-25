@@ -2,11 +2,11 @@
 
 **F12, en kopp kaffe och förhoppningsvis ett USB-minne mindre i tvättmaskinen.**
 
-[Hämta testversionen](https://github.com/lerutis/chatgpt-test/releases/tag/deployr-v0.2.0) · [Se hur den byggs](https://github.com/lerutis/chatgpt-test/actions/workflows/deployr.yml) · [MIT](LICENSE)
+[Hämta testversionen](https://github.com/lerutis/chatgpt-test/releases/tag/deployr-v0.2.1) · [Se hur den byggs](https://github.com/lerutis/chatgpt-test/actions/workflows/deployr.yml) · [MIT](LICENSE)
 
 Deployr körs bredvid Plex på en Windows-dator. Du väljer Windows-utgåva och favoritprogram i webbläsaren. Laptopen hämtar installationsfilerna över kabel. Din router fortsätter dela ut adresser.
 
-> **0.2 är en osignerad labbversion.** Börja med en tom UEFI-VM. Hela kedjan med fysisk PXE, Secure Boot, ADK och installation behöver verifieras. Gör backup före skarpt test. **Bekräftelsen på klienten raderar hela disken, inklusive återställningspartitioner.** Om nätet dör efter raderingen är gamla Windows redan borta.
+> **0.2.1 är en osignerad labbversion.** Börja med en tom UEFI-VM. Hela kedjan med fysisk PXE, Secure Boot, ADK och installation behöver verifieras. Gör backup före skarpt test. **Bekräftelsen på klienten raderar hela disken, inklusive återställningspartitioner.** Om nätet dör efter raderingen är gamla Windows redan borta.
 
 ## Uppgradera från 0.1
 

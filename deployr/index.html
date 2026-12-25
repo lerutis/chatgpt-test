@@ -1,7 +1,7 @@
 <!doctype html><html lang="sv"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Deployr • Windows 11</title>
 <style>
 *{box-sizing:border-box}body{background:#0b1117;color:#f1f6fa;font:15px/1.5 system-ui;margin:0}main{max-width:970px;margin:auto;padding:28px 20px}header,.row{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}header{font-weight:750;font-size:23px;margin-bottom:38px}i{font-style:normal;color:#63e7bf}small,p,summary{color:#a6b8c6}small{font-size:13px;font-weight:500}#status{border:1px solid #364553;border-radius:20px;padding:6px 14px}h1{font-size:clamp(28px,5vw,43px);letter-spacing:-1.6px;line-height:1.13;margin:0}h2{font-size:18px;margin:0 0 15px}section{border:1px solid #2a3844;border-radius:17px;background:#131d27;padding:22px;margin-top:16px}button,select,input[type=number]{background:#202f3e;border:1px solid #344757;border-radius:9px;color:white;font:inherit;padding:10px 14px;max-width:100%}button,summary,label{cursor:pointer}button{font-weight:600}button:hover{border-color:#63e7bf}button:disabled{opacity:.42;cursor:default}#start{background:#66eac1;color:#05251d}.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(178px,1fr));gap:12px}select,input[type=number]{display:block;width:100%;margin-top:5px}input{accent-color:#58d4ae}pre{white-space:pre-wrap;overflow-wrap:anywhere;max-height:230px;overflow:auto;color:#a6d9cd;font-size:13px}summary{padding-top:10px}code{overflow-wrap:anywhere;color:#89eaca}#error{color:#ffc792}fieldset{padding:0;border:0;margin:0;min-width:0}b{color:#66eac1;margin-right:10px}details p{font-size:14px}
-</style><main><header><span><i>◈</i> Deployr <small> / 0.2 alpha</small></span><small id="status">Ansluter …</small></header>
+</style><main><header><span><i>◈</i> Deployr <small> / 0.2.1 alpha</small></span><small id="status">Ansluter …</small></header>
 <h1>Ny dator. Samma favoriter.</h1><p>Windows 11 &nbsp; / &nbsp; UEFI x64 &nbsp; / &nbsp; Lokalt nätverk</p>
 <fieldset id="setup"><section><h2><b>01</b> Välj källa</h2>
 <div class="grid"><label>Serverns LAN-adress<select id="IP"></select></label><label>Windows 11<select id="ISO"></select></label><label>Utgåvans index<input id="Index" type="number" min="1" max="100" value="1"></label></div>
@@ -26,7 +26,10 @@ $('game').onclick=()=>select(['7zip.7zip','Valve.Steam','Discord.Discord'])
 $('clean').onclick=()=>select([])
 function profile(){return {IP:$('IP').value,ISO:$('ISO').value,Index:+$('Index').value,Apps:Object.keys(apps).filter(id=>$(id).checked),...Object.fromEntries(flags.map(id=>[id,$(id).checked]))}}
 let first=true,ready=''
-function update(){ $('start').disabled=ready!==JSON.stringify(profile()) }
+function signature(p){
+ return JSON.stringify([p.IP,p.ISO,p.Index,[...(p.Apps||[])].sort(),...flags.map(id=>!!p[id])])
+}
+function update(){ $('start').disabled=ready!==signature(profile()) }
 $('setup').oninput=update
 for(const id of ['home','game','clean'])$(id).addEventListener('click',update)
 async function refresh(){
@@ -40,7 +43,7 @@ if(first){$('Index').value=p.Index;for(const id of flags)$(id).checked=p[id];sel
 $('folder').textContent=s.folder+'/ISO'
 $('status').textContent=s.online?'● PXE aktiv':s.busy?'◌ Arbetar '+s.elapsed+' s':s.jobError?'Byggfel':s.ready?'✓ Bygge klart':'○ PXE av'
 $('setup').disabled=s.busy||s.online
-ready=s.ready?JSON.stringify(s.saved):'';update()
+ready=s.ready?signature(s.saved):'';update()
 if(s.jobError)$('error').textContent=s.jobError; if(s.events){let el=$('events'),v=s.events.join('\n');if(el.textContent!==v){el.textContent=v;el.scrollTop=el.scrollHeight}}
 }catch(e){$('status').textContent='Ingen kontakt';$('setup').disabled=true}
 }

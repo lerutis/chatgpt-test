@@ -89,7 +89,7 @@ func main() {
 		log.Fatal(e)
 	}
 	url := "http://127.0.0.1:8787/"
-	fmt.Println("Deployr 0.2 |", url, "| Ctrl+C stops all services")
+	fmt.Println("Deployr 0.2.1 |", url, "| Ctrl+C stops all services")
 	if runtime.GOOS == "windows" {
 		exec.Command("rundll32.exe", "url.dll,FileProtocolHandler", url).Start()
 	}
@@ -208,7 +208,7 @@ func runScript(inspect bool) error {
 		return e
 	}
 	defer f.Close()
-	fmt.Fprintln(f, time.Now().Format(time.RFC3339), "Deployr 0.2 Inspect =", inspect)
+	fmt.Fprintln(f, time.Now().Format(time.RFC3339), "Deployr 0.2.1 Inspect =", inspect)
 	args := []string{"-NoLogo", "-NoProfile", "-NonInteractive", "-ExecutionPolicy", "Bypass", "-File", filepath.Join(mustDir(), "build.ps1")}
 	if inspect {
 		args = append(args, "-Inspect")
