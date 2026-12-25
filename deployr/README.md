@@ -2,6 +2,23 @@
 
 **F12, en kopp kaffe och förhoppningsvis ett USB-minne mindre i tvättmaskinen.**
 
+## Installera på Plex-servern
+
+Öppna sidan i webbläsaren på Windows-datorn du fjärrstyr. Installera båda Microsoft-paketen i ordning. Behåll standardmapparna.
+
+1. **[Hämta Windows ADK](https://go.microsoft.com/fwlink/?linkid=2289980)**  
+   Välj **Deployment Tools** i installationsguiden. Övriga komponenter kan du välja bort.
+2. **[Hämta Windows PE-tillägget](https://go.microsoft.com/fwlink/?linkid=2289981)**  
+   Installera **Windows Preinstallation Environment (Windows PE)** när steg 1 är klart.
+3. **[Hämta Windows 11 x64-ISO](https://www.microsoft.com/sv-se/software-download/windows11)**  
+   Hoppa över detta om du redan har en ISO. Lägg filen i Deployrs mapp `ISO`.
+
+[Microsofts installationsguide och uppdateringar för ADK 10.1.26100.9457](https://learn.microsoft.com/sv-se/windows-hardware/get-started/adk-install)
+
+Om **Bygg startmiljö** visar *Missing* även efter steg 1 och 2, leta efter den saknade filens sökväg i `Data\Deployr.log`. Du behöver inte starta några PowerShell-skript manuellt.
+
+> Om webbläsaren eller virusskyddet blockerar Deployr, låt filen vara blockerad tills varningen är utredd.
+
 [Hämta testversionen](https://github.com/lerutis/chatgpt-test/releases/tag/deployr-v0.2.1) · [Se hur den byggs](https://github.com/lerutis/chatgpt-test/actions/workflows/deployr.yml) · [MIT](LICENSE)
 
 Deployr körs bredvid Plex på en Windows-dator. Du väljer Windows-utgåva och favoritprogram i webbläsaren. Laptopen hämtar installationsfilerna över kabel. Din router fortsätter dela ut adresser.
