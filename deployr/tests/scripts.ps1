@@ -1,7 +1,7 @@
 $ErrorActionPreference='Stop'
 if($env:GITHUB_ACTIONS -ne 'true'){throw 'CI only'}
 $dir=New-Item -ItemType Directory -Path "$env:RUNNER_TEMP\Script tests"
-Copy-Item setup.ps1,patches.ps1,client.ps1,export.ps1,finish.ps1 $dir
+Copy-Item progress.ps1,setup.ps1,patches.ps1,client.ps1,export.ps1,finish.ps1 $dir
 Set-Location $dir
 try {
     & .\client.ps1
@@ -51,3 +51,19 @@ $script:failPackage=$true
 try {Add-OfflinePatches "$PWD" $sample;throw 'Failed to stop'}catch{if($_.Exception.Message -ne 'Bad fixture'){throw}}
 if($commands[-1] -notlike '*/Discard*'){throw 'Missing cleanup'}
 Write-Host 'PASS mocked DISM package order and failure cleanup'
+. .\progress.ps1
+mkdir Drivers | Out-Null
+$target="$PWD\Data\drivers.zip"
+New-DriverZip "$PWD\Drivers" $target
+if((Get-ProgressHash $target) -ne (Get-FileHash $target).Hash){throw 'Empty archive hash'}
+mkdir 'Drivers\Latitude 5420' | Out-Null
+$source="$PWD\Drivers\Latitude 5420\test.bin"
+[IO.File]::WriteAllBytes($source,(New-Object byte[] 3200017))
+Set-Content "$PWD\Drivers\test.inf" 'fixture'
+New-DriverZip "$PWD\Drivers" $target
+[IO.Compression.ZipFile]::ExtractToDirectory($target,"$PWD\Extracted")
+foreach($file in 'Latitude 5420\test.bin','test.inf'){
+    if((Get-ProgressHash "$PWD\Extracted\$file") -ne (Get-FileHash "$PWD\Drivers\$file").Hash){throw "Roundtrip failed $file"}
+}
+if((Get-ProgressHash $target) -ne (Get-FileHash $target).Hash){throw 'Archive hash'}
+Write-Host 'PASS streamed ZIP, extraction and hash compatibility'

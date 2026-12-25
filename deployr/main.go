@@ -23,7 +23,7 @@ import (
 	"time"
 )
 
-//go:embed build.ps1 finish.ps1 client.ps1 export.ps1 setup.ps1 patches.ps1 index.html
+//go:embed build.ps1 finish.ps1 client.ps1 export.ps1 setup.ps1 patches.ps1 progress.ps1 index.html
 var files embed.FS
 var lock sync.Mutex
 var history []string
@@ -51,6 +51,12 @@ var profile = Profile{Index: 1, Offline: true, Extensions: true, BootEx: true, A
 func report(s string) {
 	lock.Lock()
 	defer lock.Unlock()
+	if busy {
+		progress.update(s)
+		if strings.HasPrefix(s, "PROGRESS ") {
+			return
+		}
+	}
 	history = append(history, time.Now().Format("15:04:05")+"  "+s)
 	if len(history) > 80 {
 		history = history[1:]
@@ -103,7 +109,7 @@ func main() {
 	if b, e := os.ReadFile("profile.json"); e == nil {
 		json.Unmarshal(b, &profile)
 	}
-	for _, p := range []string{"build.ps1", "client.ps1", "finish.ps1", "export.ps1", "setup.ps1", "patches.ps1"} {
+	for _, p := range []string{"build.ps1", "client.ps1", "finish.ps1", "export.ps1", "setup.ps1", "patches.ps1", "progress.ps1"} {
 		b, _ := files.ReadFile(p)
 		if e := os.WriteFile(p, b, 0600); e != nil {
 			log.Fatal(e)
@@ -114,7 +120,7 @@ func main() {
 		log.Fatal(e)
 	}
 	url := "http://127.0.0.1:8787/"
-	fmt.Println("Deployr 0.3.0 |", url, "| Ctrl+C stops all services")
+	fmt.Println("Deployr 0.3.1 |", url, "| Ctrl+C stops all services")
 	if runtime.GOOS == "windows" {
 		exec.Command("rundll32.exe", "url.dll,FileProtocolHandler", url).Start()
 	}
@@ -154,7 +160,7 @@ func admin(w http.ResponseWriter, r *http.Request) {
 		b, _ := os.ReadFile("Data/ready.json")
 		var saved Profile
 		valid := json.Unmarshal(b, &saved) == nil && artifactsReady()
-		json.NewEncoder(w).Encode(map[string]any{"profile": profile, "patches": patches(), "saved": saved, "ips": ips, "isos": isos, "events": history, "busy": busy, "online": online, "ready": valid, "jobError": jobError, "elapsed": int(time.Since(started).Seconds()), "folder": mustDir()})
+		json.NewEncoder(w).Encode(map[string]any{"profile": profile, "patches": patches(), "saved": saved, "ips": ips, "isos": isos, "events": history, "busy": busy, "online": online, "ready": valid, "jobError": jobError, "progress": progress.snapshot(), "elapsed": int(time.Since(started).Seconds()), "folder": mustDir()})
 		return
 	}
 	if r.Method != "POST" || busy || online {
@@ -201,6 +207,7 @@ func admin(w http.ResponseWriter, r *http.Request) {
 	}
 	jobError = ""
 	started = time.Now()
+	progress.begin("Start")
 	profile = p
 	busy = true
 	go func(inspect bool) {
@@ -237,7 +244,7 @@ func runScript(inspect bool) error {
 		return e
 	}
 	defer f.Close()
-	fmt.Fprintln(f, time.Now().Format(time.RFC3339), "Deployr 0.3.0 Inspect =", inspect)
+	fmt.Fprintln(f, time.Now().Format(time.RFC3339), "Deployr 0.3.1 Inspect =", inspect)
 	args := []string{"-NoLogo", "-NoProfile", "-NonInteractive", "-ExecutionPolicy", "Bypass", "-File", filepath.Join(mustDir(), "build.ps1")}
 	if inspect {
 		args = append(args, "-Inspect")

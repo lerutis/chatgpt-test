@@ -66,3 +66,8 @@ foreach($file in 'Data\ready.json','Data\boot.wim','Data\install.wim','Data\driv
 }
 if((Get-DiskImage -ImagePath "$lab\ISO\test.iso").Attached){throw 'ISO left mounted'}
 Write-Host 'PASS ADK smoke test with WinPE fixture'
+$log=Get-Content Data\Deployr.log -Raw
+foreach($message in '>> Pack drivers.zip','>> SHA256 install.wim','>> SHA256 drivers.zip','PROGRESS '){
+    if(!$log.Contains($message)){throw "Missing progress $message"}
+}
+Write-Host 'PASS EXE received progress for zip and checksums'

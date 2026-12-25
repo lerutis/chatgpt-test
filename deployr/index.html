@@ -1,7 +1,8 @@
 <!doctype html><html lang="sv"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Deployr • Windows 11</title>
 <style>
 *{box-sizing:border-box}body{background:#0b1117;color:#f1f6fa;font:15px/1.5 system-ui;margin:0}main{max-width:970px;margin:auto;padding:28px 20px}header,.row{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}header{font-weight:750;font-size:23px;margin-bottom:38px}i{font-style:normal;color:#63e7bf}small,p,summary{color:#a6b8c6}small{font-size:13px;font-weight:500}#status{border:1px solid #364553;border-radius:20px;padding:6px 14px}h1{font-size:clamp(28px,5vw,43px);letter-spacing:-1.6px;line-height:1.13;margin:0}h2{font-size:18px;margin:0 0 15px}section{border:1px solid #2a3844;border-radius:17px;background:#131d27;padding:22px;margin-top:16px}button,select,input[type=number]{background:#202f3e;border:1px solid #344757;border-radius:9px;color:white;font:inherit;padding:10px 14px;max-width:100%}button,summary,label{cursor:pointer}button{font-weight:600}button:hover{border-color:#63e7bf}button:disabled{opacity:.42;cursor:default}#start{background:#66eac1;color:#05251d}.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(178px,1fr));gap:12px}select,input[type=number]{display:block;width:100%;margin-top:5px}input{accent-color:#58d4ae}pre{white-space:pre-wrap;overflow-wrap:anywhere;max-height:230px;overflow:auto;color:#a6d9cd;font-size:13px}summary{padding-top:10px}code{overflow-wrap:anywhere;color:#89eaca}#error{color:#ffc792}fieldset{padding:0;border:0;margin:0;min-width:0}b{color:#66eac1;margin-right:10px}details p{font-size:14px}
-</style><main><header><span><i>◈</i> Deployr <small> / 0.3.0 alpha</small></span><small id="status">Ansluter …</small></header>
+#meter{border-color:#336957;background:#101f25;overflow-wrap:anywhere}progress{width:100%;height:13px;border:0;border-radius:8px;overflow:hidden;accent-color:#66eac1;margin:13px 0;background:#31434d}progress::-webkit-progress-bar{background:#31434d}progress::-webkit-progress-value{background:#66eac1}progress:indeterminate{background:linear-gradient(90deg,#31434d,#66eac1,#31434d);background-size:200%;animation:pulse 2s infinite linear}progress:indeterminate::-webkit-progress-bar{background:transparent}@keyframes pulse{to{background-position:200%}}#pct{font-variant-numeric:tabular-nums;font-weight:700;color:#66eac1}#stats{margin:0 0 6px}
+</style><main><header><span><i>◈</i> Deployr <small> / 0.3.1 alpha</small></span><small id="status">Ansluter …</small></header>
 <h1>Ny dator. Samma favoriter.</h1><p>Windows 11 &nbsp; / &nbsp; UEFI x64 &nbsp; / &nbsp; Lokalt nätverk</p>
 <fieldset id="setup"><section><h2><b>01</b> Välj källa</h2>
 <div class="grid"><label>Serverns LAN-adress<select id="IP"></select></label><label>Windows 11<select id="ISO"></select></label><label>Utgåvans index<input id="Index" type="number" min="1" max="100" value="1"></label></div>
@@ -20,6 +21,9 @@
 <label><input type="checkbox" id="Dark"> Mörkt läge</label><label><input type="checkbox" id="Left"> Start till vänster</label><label><input type="checkbox" id="Extensions"> Visa filändelser</label><label><input type="checkbox" id="Updates"> Öppna Windows Update</label><label><input type="checkbox" id="ThisPC"> Öppna Den här datorn</label><label><input type="checkbox" id="Hidden"> Visa dolda filer</label><label><input type="checkbox" id="Compact"> Kompakt filvy</label><label><input type="checkbox" id="FullPath"> Full sökväg i titelraden</label><label><input type="checkbox" id="NoSearch"> Dölj sökrutan</label><label><input type="checkbox" id="NoWidgets"> Dölj Widgets</label><label><input type="checkbox" id="NoAds"> Stäng av reklam-ID</label><label><input type="checkbox" id="NoTips"> Färre tips och förslag</label><label><input type="checkbox" id="NoGameCapture"> Stäng av spelinspelning</label></div><p>Gäller vid första inloggningen. Vissa val märks efter utloggning och kan sakna effekt i LTSC.</p></section>
 <section><h2><b>04</b> Förbered nätverket</h2><p>Loggen visas nedan och sparas i Data/Deployr.log. Bygget sparar valen och hämtar iPXE och wimboot första gången. Starta bara på ett betrott, isolerat LAN. Radering kräver bekräftelse på måldatorn.</p>
 <div class="row"><button id="build">Bygg startmiljö</button><button id="start" disabled>Starta PXE →</button></div></section></fieldset>
+<section id="meter" hidden aria-label="Byggstatus"><div class="row"><strong id="stage"></strong><span id="pct"></span></div>
+<progress id="bar" max="100" aria-label="Aktuellt steg"></progress>
+<p id="stats"></p><small id="age"></small></section>
 <p id="error" role="alert"></p><section><h2>Händelser</h2><pre id="events">Väntar på första jobbet.</pre></section><p>Stäng alla tjänster med Ctrl+C i konsolen.</p></main>
 <script>
 const $=id=>document.getElementById(id),headers={'X-Deployr':'__TOKEN__'}
@@ -51,6 +55,23 @@ function signature(p){
 function update(){ $('patchCount').textContent=available.length?profile().Patches.length+' av '+available.length+' uppdateringar valda':'Inga MSU-filer hittades. Bygget fungerar även utan dem.'; $('start').disabled=ready!==signature(profile()) }
 $('setup').oninput=update
 for(const id of ['home','game','clean'])$(id).addEventListener('click',update)
+const stageNames={'Start':'Startar','Preflight':'Kontrollerar förutsättningar','Locate ADK and WinPE x64':'Letar efter ADK och WinPE','Export selected image':'Exporterar Windows','Copy WinPE':'Kopierar WinPE','Mount boot.wim':'Monterar boot.wim','Install WinPE drivers':'Installerar WinPE-drivrutiner','Index drivers':'Räknar drivrutinsfiler','Pack drivers.zip':'Packar drivrutiner','SHA256 install.wim':'Beräknar kontrollsumma för Windows','SHA256 drivers.zip':'Beräknar kontrollsumma för drivrutiner','Write WinPE profile':'Sparar profil','Commit boot.wim':'Sparar boot.wim','Copy boot.wim':'Kopierar boot.wim','Create recovery ISO':'Skapar reserv-ISO','Cleanup':'Städar arbetsmappen'}
+function duration(n){return n>=60?Math.floor(n/60)+' min '+n%60+' s':n+' s'}
+function bytes(n){const u=n>=1e9?1e9:n>=1e6?1e6:n>=1e3?1e3:1;return (n/u).toLocaleString('sv-SE',{maximumFractionDigits:2})+' '+({1:'B',1000:'kB',1000000:'MB',1000000000:'GB'})[u]}
+function renderProgress(s){
+ const p=s.progress
+ $('meter').hidden=!s.busy||!p
+ if($('meter').hidden)return
+ $('stage').textContent=stageNames[p.Stage]||p.Stage
+ const bar=$('bar'),parts=[]
+ if(p.Percent>=0){bar.value=p.Percent;$('pct').textContent=Math.floor(p.Percent)+' %'}else{bar.removeAttribute('value');$('pct').textContent='Pågår'}
+ if(p.Total>0)parts.push(bytes(p.Done)+' av '+bytes(p.Total))
+ if(p.Count>0)parts.push(p.Files+' av '+p.Count+' '+(p.Stage==='Pack drivers.zip'?'filer':'paket'))
+ if(p.Rate>0&&p.Age<10)parts.push(bytes(p.Rate)+'/s')
+ if(p.Remaining>0&&p.Age<10)parts.push('ca '+duration(p.Remaining)+' kvar i steget')
+ $('stats').textContent=parts.join(' · ')
+ $('age').textContent='Total tid '+duration(s.elapsed)+' · senaste aktivitet för '+duration(p.Age)+' sedan'
+}
 async function refresh(){
 try{
 const s=await (await fetch('/state',{headers})).json(),p=s.profile
@@ -62,7 +83,7 @@ if(first){chosen=new Set(p.Patches||[]);$('Index').value=p.Index;for(const id of
 patchList(s.patches||[]);$('patchFolder').textContent=s.folder+'/Patches'
 $('folder').textContent=s.folder+'/ISO'
 $('status').textContent=s.online?'● PXE aktiv':s.busy?'◌ Arbetar '+s.elapsed+' s':s.jobError?'Byggfel':s.ready?'✓ Bygge klart':'○ PXE av'
-$('setup').disabled=s.busy||s.online
+renderProgress(s);$('setup').disabled=s.busy||s.online
 ready=s.ready?signature(s.saved):'';update()
 if(s.jobError)$('error').textContent=s.jobError; if(s.events){let el=$('events'),v=s.events.join('\n');if(el.textContent!==v){el.textContent=v;el.scrollTop=el.scrollHeight}}
 }catch(e){$('status').textContent='Ingen kontakt';$('setup').disabled=true}
@@ -73,5 +94,5 @@ $('setup').disabled=true
 try{let r=await fetch('/'+id,{method:'POST',headers,body:JSON.stringify(profile())});if(!r.ok)$('error').textContent=await r.text()}catch(e){$('error').textContent=e.message}
 await refresh()
 }
-refresh();setInterval(refresh,2000)
+refresh();setInterval(refresh,1000)
 </script></html>

@@ -19,11 +19,15 @@ Om **Bygg startmiljö** visar *Missing* även efter steg 1 och 2, leta efter den
 
 > Om webbläsaren eller virusskyddet blockerar Deployr, låt filen vara blockerad tills varningen är utredd.
 
-[Hämta testversionen](https://github.com/lerutis/chatgpt-test/releases/tag/deployr-v0.3.0) · [Se hur den byggs](https://github.com/lerutis/chatgpt-test/actions/workflows/deployr.yml) · [MIT](LICENSE)
+[Hämta testversionen](https://github.com/lerutis/chatgpt-test/releases/tag/deployr-v0.3.1) · [Se hur den byggs](https://github.com/lerutis/chatgpt-test/actions/workflows/deployr.yml) · [MIT](LICENSE)
 
 Deployr körs bredvid Plex på en Windows-dator. Du väljer Windows-utgåva och favoritprogram i webbläsaren. Laptopen hämtar installationsfilerna över kabel. Din router fortsätter dela ut adresser.
 
-> **0.3.0 är en osignerad labbversion.** Börja med en tom UEFI-VM. Hela kedjan med fysisk PXE, Secure Boot, ADK och installation behöver verifieras. Gör backup före skarpt test. **Bekräftelsen på klienten raderar hela disken, inklusive återställningspartitioner.** Om nätet dör efter raderingen är gamla Windows redan borta.
+> **0.3.1 är en osignerad labbversion.** Börja med en tom UEFI-VM. Hela kedjan med fysisk PXE, Secure Boot, ADK och installation behöver verifieras. Gör backup före skarpt test. **Bekräftelsen på klienten raderar hela disken, inklusive återställningspartitioner.** Om nätet dör efter raderingen är gamla Windows redan borta.
+
+## Är den klar snart?
+
+Efter sista WinPE-paketet räknar Deployr filerna i hela Drivers, packar dem och beräknar SHA-256 för install.wim och drivers.zip. Webbpanelen visar filantal vid packning, bearbetad datamängd, medelhastighet och ungefärlig återstående tid för aktuellt steg. GB avser källdata vid packning. ZIP-filen blir normalt mindre. Under packningen heter den drivers.zip.part. Nästa steg visas när det börjar, även när DISM inte anger någon procentsats. Låt bygget slutföras innan du stänger programmet. Du kan ladda om webbsidan under tiden.
 
 ## Lokalt konto på laptopen
 

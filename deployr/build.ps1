@@ -132,16 +132,16 @@ try {
         $lang="$oc\en-us\WinPE-"+$name+'_en-us.cab'
         if(Test-Path $lang){Run dism.exe @("/Image:$mount",'/Add-Package',"/PackagePath:$lang")}
     }
-    Step "Drivers and SHA256 checksums"
+    Step "Install WinPE drivers" 
     if(Get-ChildItem Drivers\WinPE -Recurse -Filter *.inf){
         Run dism.exe @("/Image:$mount",'/Add-Driver',"/Driver:$PWD\Drivers\WinPE",'/Recurse')
     }
-    Add-Type -AssemblyName System.IO.Compression.FileSystem
-    Remove-Item Data\drivers.zip -ErrorAction SilentlyContinue
-    [IO.Compression.ZipFile]::CreateFromDirectory("$PWD\Drivers","$PWD\Data\drivers.zip")
+    . "$PSScriptRoot\progress.ps1"
+    New-DriverZip "$PWD\Drivers" "$PWD\Data\drivers.zip"
     $p | Add-Member NoteProperty Edition $img.ImageName
-    $p | Add-Member NoteProperty ImageHash (Get-FileHash Data\install.wim).Hash
-    $p | Add-Member NoteProperty DriverHash (Get-FileHash Data\drivers.zip).Hash
+    $p | Add-Member NoteProperty ImageHash (Get-ProgressHash "$PWD\Data\install.wim")
+    $p | Add-Member NoteProperty DriverHash (Get-ProgressHash "$PWD\Data\drivers.zip")
+    Step 'Write WinPE profile'
     $p | ConvertTo-Json | Set-Content "$mount\profile.json" -Encoding UTF8
     Copy-Item client.ps1,finish.ps1,setup.ps1 $mount
     @'
@@ -157,9 +157,11 @@ cmd /k
     & dism.exe /Unmount-Image "/MountDir:$mount" /Discard
     throw
 }
-Step 'Create recovery ISO'
+Step 'Copy boot.wim'
 Copy-Item $wim Data\boot.wim -Force
+Step 'Create recovery ISO'
 Run $env:ComSpec @('/d','/c','Data\media.cmd','iso')
+Step 'Cleanup'
 Remove-Item $work -Recurse -Force
 Set-Content Data\build-v3.ok '0.3' -Encoding Ascii
 Copy-Item profile.json Data\ready.json -Force
