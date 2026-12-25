@@ -35,6 +35,9 @@ foreach($file in 'install.wim','drivers.zip'){
 if($d.Size -lt ($required*2+40GB)){throw 'Insufficient space'}
 Write-Host "Deployr | $model | $($p.Edition) | $url"
 $d | Format-List Number,FriendlyName,SerialNumber,BusType,Size
+. X:\setup.ps1
+$offline=Select-OfflineMode ([bool]$p.Offline)
+if($offline){Write-Host 'Lokalt konto. Behall kabeln tills installationen startar om.'}
 $confirm="RADERA $($d.Number) $(Get-Random -Minimum 1000 -Maximum 9999)"
 Write-Host 'ALL DATA ON THIS DISK WILL BE LOST. Enter = abort.' -ForegroundColor Yellow
 if((Read-Host "Type $confirm") -cne $confirm){return}
@@ -76,6 +79,7 @@ foreach($dir in @('WinPE','Common',$model) | Select-Object -Unique){
         Run dism.exe @('/Image:W:\','/Add-Driver',"/Driver:W:\Deployr\Drivers\$dir",'/Recurse')
     }
 }
+Set-OfflineOobe 'W:\Windows' $offline
 Copy-Item X:\finish.ps1,X:\profile.json W:\Deployr
 Remove-Item install.wim,drivers.zip,Drivers -Force -Recurse
 if(Test-Path W:\Windows\System32\Recovery\Winre.wim){

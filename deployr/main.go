@@ -15,6 +15,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"regexp"
 	"runtime"
 	"sort"
 	"strings"
@@ -22,7 +23,7 @@ import (
 	"time"
 )
 
-//go:embed build.ps1 finish.ps1 client.ps1 export.ps1 index.html
+//go:embed build.ps1 finish.ps1 client.ps1 export.ps1 setup.ps1 patches.ps1 index.html
 var files embed.FS
 var lock sync.Mutex
 var history []string
@@ -38,13 +39,14 @@ var token = func() string {
 }()
 
 type Profile struct {
-	IP, ISO                                 string
-	Index                                   int
-	Apps                                    []string
-	Dark, Extensions, Left, Updates, BootEx bool
+	IP, ISO                                                                                       string
+	Index                                                                                         int
+	Apps, Patches                                                                                 []string
+	Offline, ThisPC, Hidden, Compact, NoSearch, NoWidgets, NoAds, NoTips, NoGameCapture, FullPath bool
+	Dark, Extensions, Left, Updates, BootEx                                                       bool
 }
 
-var profile = Profile{Index: 1, Extensions: true, BootEx: true, Apps: []string{"7zip.7zip", "VideoLAN.VLC"}}
+var profile = Profile{Index: 1, Offline: true, Extensions: true, BootEx: true, Apps: []string{"7zip.7zip", "VideoLAN.VLC"}}
 
 func report(s string) {
 	lock.Lock()
@@ -65,12 +67,35 @@ func networks() map[string]*net.IPNet {
 	}
 	return m
 }
+
+var patchName = regexp.MustCompile("(?i)^[a-z0-9][a-z0-9._ -]*[.]msu$")
+
+func patches() []string {
+	names := []string{}
+	entries, _ := os.ReadDir("Patches")
+	for _, e := range entries {
+		if e.Type().IsRegular() && patchName.MatchString(e.Name()) {
+			names = append(names, e.Name())
+		}
+	}
+	return names
+}
+func validSelection(names []string) bool {
+	available := patches()
+	for i, n := range names {
+		pos := sort.SearchStrings(available, n)
+		if pos >= len(available) || available[pos] != n || i > 0 && n <= names[i-1] {
+			return false
+		}
+	}
+	return true
+}
 func main() {
 	exe, _ := os.Executable()
 	if e := os.Chdir(filepath.Dir(exe)); e != nil {
 		log.Fatal(e)
 	}
-	for _, d := range []string{"ISO", "Drivers/WinPE", "Drivers/Common", "Boot", "Data"} {
+	for _, d := range []string{"ISO", "Drivers/WinPE", "Drivers/Common", "Patches", "Boot", "Data"} {
 		if e := os.MkdirAll(d, 0700); e != nil {
 			log.Fatal(e)
 		}
@@ -78,7 +103,7 @@ func main() {
 	if b, e := os.ReadFile("profile.json"); e == nil {
 		json.Unmarshal(b, &profile)
 	}
-	for _, p := range []string{"build.ps1", "client.ps1", "finish.ps1", "export.ps1"} {
+	for _, p := range []string{"build.ps1", "client.ps1", "finish.ps1", "export.ps1", "setup.ps1", "patches.ps1"} {
 		b, _ := files.ReadFile(p)
 		if e := os.WriteFile(p, b, 0600); e != nil {
 			log.Fatal(e)
@@ -89,7 +114,7 @@ func main() {
 		log.Fatal(e)
 	}
 	url := "http://127.0.0.1:8787/"
-	fmt.Println("Deployr 0.2.1 |", url, "| Ctrl+C stops all services")
+	fmt.Println("Deployr 0.3.0 |", url, "| Ctrl+C stops all services")
 	if runtime.GOOS == "windows" {
 		exec.Command("rundll32.exe", "url.dll,FileProtocolHandler", url).Start()
 	}
@@ -129,7 +154,7 @@ func admin(w http.ResponseWriter, r *http.Request) {
 		b, _ := os.ReadFile("Data/ready.json")
 		var saved Profile
 		valid := json.Unmarshal(b, &saved) == nil && artifactsReady()
-		json.NewEncoder(w).Encode(map[string]any{"profile": profile, "saved": saved, "ips": ips, "isos": isos, "events": history, "busy": busy, "online": online, "ready": valid, "jobError": jobError, "elapsed": int(time.Since(started).Seconds()), "folder": mustDir()})
+		json.NewEncoder(w).Encode(map[string]any{"profile": profile, "patches": patches(), "saved": saved, "ips": ips, "isos": isos, "events": history, "busy": busy, "online": online, "ready": valid, "jobError": jobError, "elapsed": int(time.Since(started).Seconds()), "folder": mustDir()})
 		return
 	}
 	if r.Method != "POST" || busy || online {
@@ -157,6 +182,10 @@ func admin(w http.ResponseWriter, r *http.Request) {
 	var p Profile
 	if json.NewDecoder(io.LimitReader(r.Body, 8192)).Decode(&p) != nil || networks()[p.IP] == nil || filepath.Base(p.ISO) != p.ISO || !strings.HasSuffix(strings.ToLower(p.ISO), ".iso") || p.Index < 1 || p.Index > 100 {
 		http.Error(w, "Välj nätverkskort, ISO och index.", 400)
+		return
+	}
+	if !validSelection(p.Patches) {
+		http.Error(w, "Kontrollera valda MSU-filer och ordningen i Patches.", 400)
 		return
 	}
 	b, _ := json.Marshal(p)
@@ -194,7 +223,7 @@ func admin(w http.ResponseWriter, r *http.Request) {
 func mustDir() string { s, _ := os.Getwd(); return s }
 
 func artifactsReady() bool {
-	for _, file := range []string{"Data/boot.wim", "Data/install.wim", "Data/drivers.zip", "Data/wimboot", "Data/Deployr.iso", "Boot/snponly.efi", "Boot/snponly-shim.efi", "Boot/autoexec.ipxe", "Data/build-v2.ok"} {
+	for _, file := range []string{"Data/boot.wim", "Data/install.wim", "Data/drivers.zip", "Data/wimboot", "Data/Deployr.iso", "Boot/snponly.efi", "Boot/snponly-shim.efi", "Boot/autoexec.ipxe", "Data/build-v3.ok"} {
 		if i, e := os.Stat(file); e != nil || !i.Mode().IsRegular() || i.Size() == 0 {
 			return false
 		}
@@ -208,7 +237,7 @@ func runScript(inspect bool) error {
 		return e
 	}
 	defer f.Close()
-	fmt.Fprintln(f, time.Now().Format(time.RFC3339), "Deployr 0.2.1 Inspect =", inspect)
+	fmt.Fprintln(f, time.Now().Format(time.RFC3339), "Deployr 0.3.0 Inspect =", inspect)
 	args := []string{"-NoLogo", "-NoProfile", "-NonInteractive", "-ExecutionPolicy", "Bypass", "-File", filepath.Join(mustDir(), "build.ps1")}
 	if inspect {
 		args = append(args, "-Inspect")

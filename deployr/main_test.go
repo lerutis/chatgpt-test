@@ -98,3 +98,19 @@ func TestMissingBuild(t *testing.T) {
 		t.Fatal(w.Body.String())
 	}
 }
+
+func TestUpdates(t *testing.T) {
+	t.Chdir(t.TempDir())
+	os.Mkdir("Patches", 0700)
+	for _, n := range []string{"01-A.msu", "02-B.MSU", "run.cmd", "bad$.msu"} {
+		os.WriteFile("Patches/"+n, []byte("fixture"), 0600)
+	}
+	if len(patches()) != 2 || !validSelection([]string{"01-A.msu", "02-B.MSU"}) {
+		t.Fatal(patches())
+	}
+	for _, bad := range [][]string{{"02-B.MSU", "01-A.msu"}, {"01-A.msu", "01-A.msu"}, {"../01-A.msu"}, {"absent.msu"}, {"bad$.msu"}} {
+		if validSelection(bad) {
+			t.Fatal(bad)
+		}
+	}
+}

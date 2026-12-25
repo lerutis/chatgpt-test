@@ -26,14 +26,15 @@ $user=[Security.Principal.WindowsPrincipal]::new([Security.Principal.WindowsIden
 if(!$user.IsInRole([Security.Principal.WindowsBuiltInRole]::Administrator)){throw 'Start Deployr.exe as administrator'}
 if(!(Test-Path profile.json)){throw 'Choose an ISO in Deployr.exe first'}
 if(!$Inspect){
-    foreach($old in 'Data\ready.json','Data\build-v2.ok'){
+    foreach($old in 'Data\ready.json','Data\build-v3.ok'){
         if(Test-Path $old){Remove-Item $old -Force}
     }
 }
 function Run($file,[string[]]$a){
     Write-Host "Running $file $a"
     & $file @a
-    if($LASTEXITCODE){throw "$file failed ($LASTEXITCODE)"}
+    if($LASTEXITCODE -eq 3010 -and $a -contains '/Add-Package'){Write-Host 'Package pending restart'}
+    elseif($LASTEXITCODE){throw "$file failed ($LASTEXITCODE)"}
 }
 $p=Get-Content profile.json -Raw -Encoding UTF8 | ConvertFrom-Json
 $iso=(Get-Item -LiteralPath (Join-Path "$PWD\ISO" $p.ISO)).FullName
@@ -96,6 +97,8 @@ boot
     if(Test-Path Data\install.wim){Remove-Item Data\install.wim -Force}
     Run dism.exe @('/Export-Image',"/SourceImageFile:$($src.FullName)","/SourceIndex:$($p.Index)","/DestinationImageFile:$PWD\Data\install.wim",'/Compress:fast','/CheckIntegrity')
 } finally {if($own){Dismount-DiskImage -ImagePath $iso | Out-Null}}
+. "$PSScriptRoot\patches.ps1"
+Add-OfflinePatches $PSScriptRoot $p.Patches
 Step 'Copy WinPE'
 # Let the installed ADK initialize its own version-specific tool paths.
 $env:DEPLOYR_ADK="$kit\Deployment Tools\DandISetEnv.bat"
@@ -140,7 +143,7 @@ try {
     $p | Add-Member NoteProperty ImageHash (Get-FileHash Data\install.wim).Hash
     $p | Add-Member NoteProperty DriverHash (Get-FileHash Data\drivers.zip).Hash
     $p | ConvertTo-Json | Set-Content "$mount\profile.json" -Encoding UTF8
-    Copy-Item client.ps1,finish.ps1 $mount
+    Copy-Item client.ps1,finish.ps1,setup.ps1 $mount
     @'
 @echo off
 wpeinit
@@ -158,6 +161,6 @@ Step 'Create recovery ISO'
 Copy-Item $wim Data\boot.wim -Force
 Run $env:ComSpec @('/d','/c','Data\media.cmd','iso')
 Remove-Item $work -Recurse -Force
-Set-Content Data\build-v2.ok '0.2' -Encoding Ascii
+Set-Content Data\build-v3.ok '0.3' -Encoding Ascii
 Copy-Item profile.json Data\ready.json -Force
 Write-Output "Ready: $($img.ImageName) | Data\Deployr.iso"

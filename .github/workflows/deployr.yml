@@ -39,14 +39,14 @@ jobs:
         run: .\tests\windows.ps1
       - name: Package
         run: |
-          Compress-Archive Deployr.exe,README.md,LICENSE,export.ps1 Deployr-0.2.1-Windows-x64.zip
-          $f = Get-FileHash Deployr-0.2.1-Windows-x64.zip
-          "$($f.Hash)  Deployr-0.2.1-Windows-x64.zip" | Set-Content SHA256SUMS.txt -Encoding Ascii
+          Compress-Archive Deployr.exe,README.md,LICENSE,export.ps1 Deployr-0.3.0-Windows-x64.zip
+          $f = Get-FileHash Deployr-0.3.0-Windows-x64.zip
+          "$($f.Hash)  Deployr-0.3.0-Windows-x64.zip" | Set-Content SHA256SUMS.txt -Encoding Ascii
       - uses: actions/upload-artifact@v4
         with:
           name: deployr-windows
           path: |
-            deployr/Deployr-0.2.1-Windows-x64.zip
+            deployr/Deployr-0.3.0-Windows-x64.zip
             deployr/SHA256SUMS.txt
   release:
     if: github.repository == 'lerutis/chatgpt-test' && github.ref == 'refs/heads/main'
@@ -63,7 +63,8 @@ jobs:
           GH_REPO: ${{ github.repository }}
         run: |
           sha256sum -c SHA256SUMS.txt
-          if ! gh release view deployr-v0.2.1 >/dev/null 2>&1; then
-            gh release create deployr-v0.2.1 Deployr-0.2.1-Windows-x64.zip SHA256SUMS.txt --target "$GITHUB_SHA" --prerelease --title "Deployr 0.2.1 • Windows x64" --notes "Osignerad labbversion. Läs deployr/README.md. Prova först i en tom VM. Bekräftad installation raderar hela måldisken."
+          if ! gh release view deployr-v0.3.0 >/dev/null 2>&1; then
+            gh release create deployr-v0.3.0 Deployr-0.3.0-Windows-x64.zip SHA256SUMS.txt --target "$GITHUB_SHA" --prerelease --title "Deployr 0.3.0 • Windows x64" --notes "Lokalt kontoval, MSU-paket och Windows-inställningar. Osignerad labbversion. Läs deployr/README.md. Prova först i en tom VM. Bekräftad installation raderar hela måldisken."
           fi
+
 

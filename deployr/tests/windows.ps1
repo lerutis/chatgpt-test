@@ -37,7 +37,7 @@ try {
     $ip=(State).ips | Select-Object -First 1
     if(!$ip){throw 'Missing private IPv4'}
     function Job([string]$path,[int]$index){
-        $body=@{IP=$ip;ISO='test.iso';Index=$index;Apps=@();BootEx=$true} | ConvertTo-Json
+        $body=@{IP=$ip;ISO='test.iso';Index=$index;Apps=@();Offline=$true;ThisPC=$true;Patches=@();BootEx=$true} | ConvertTo-Json
         Invoke-RestMethod "$uri/$path" -Method Post -Headers $headers -Body $body -ContentType 'application/json' | Out-Null
         $seen=$false
         do {
@@ -55,6 +55,8 @@ try {
     Job 'inspect' 1
     Job 'build' 99
     Job 'build' 1
+    $saved=(State).saved
+    if(!$saved.Offline -or !$saved.ThisPC){throw 'Profile options lost'}
 } finally {
     if(!$proc.HasExited){Stop-Process -Id $proc.Id}
     if(Test-Path Data\Deployr.log){Get-Content Data\Deployr.log | Where-Object {$_ -match '>> |ERROR|Ready:|failed|^At |^Image |^Running '}}

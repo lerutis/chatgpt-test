@@ -19,13 +19,29 @@ Om **Bygg startmiljö** visar *Missing* även efter steg 1 och 2, leta efter den
 
 > Om webbläsaren eller virusskyddet blockerar Deployr, låt filen vara blockerad tills varningen är utredd.
 
-[Hämta testversionen](https://github.com/lerutis/chatgpt-test/releases/tag/deployr-v0.2.1) · [Se hur den byggs](https://github.com/lerutis/chatgpt-test/actions/workflows/deployr.yml) · [MIT](LICENSE)
+[Hämta testversionen](https://github.com/lerutis/chatgpt-test/releases/tag/deployr-v0.3.0) · [Se hur den byggs](https://github.com/lerutis/chatgpt-test/actions/workflows/deployr.yml) · [MIT](LICENSE)
 
 Deployr körs bredvid Plex på en Windows-dator. Du väljer Windows-utgåva och favoritprogram i webbläsaren. Laptopen hämtar installationsfilerna över kabel. Din router fortsätter dela ut adresser.
 
-> **0.2.1 är en osignerad labbversion.** Börja med en tom UEFI-VM. Hela kedjan med fysisk PXE, Secure Boot, ADK och installation behöver verifieras. Gör backup före skarpt test. **Bekräftelsen på klienten raderar hela disken, inklusive återställningspartitioner.** Om nätet dör efter raderingen är gamla Windows redan borta.
+> **0.3.0 är en osignerad labbversion.** Börja med en tom UEFI-VM. Hela kedjan med fysisk PXE, Secure Boot, ADK och installation behöver verifieras. Gör backup före skarpt test. **Bekräftelsen på klienten raderar hela disken, inklusive återställningspartitioner.** Om nätet dör efter raderingen är gamla Windows redan borta.
 
-## Uppgradera från 0.1
+## Lokalt konto på laptopen
+
+**1 – Jag har inget internet** är förvalt på nya profiler. I WinPE visas valet på måldatorn innan du bekräftar diskradering. Enter väljer profilens förval, 1 begär lokalt konto och 2 ger Windows vanliga kontoguide. Raderingskoden krävs fortfarande. Låt nätverkskabeln sitta kvar tills datorn startar om.
+
+Val 1 skriver två dokumenterade inställningar i Windows svarsfilsfas oobeSystem, [HideOnlineAccountScreens](https://learn.microsoft.com/windows-hardware/customize/desktop/unattend/microsoft-windows-shell-setup-oobe-hideonlineaccountscreens) och [HideWirelessSetupInOOBE](https://learn.microsoft.com/windows-hardware/customize/desktop/unattend/microsoft-windows-shell-setup-oobe-hidewirelesssetupinoobe). Windows hanterar användarnamn och lösenord på datorn. Inget konto skapas på servern. Deployr stänger inte av nätverkskortet. Valet finns i Deployrs meny. Vilka skärmar Windows själv visar varierar mellan utgåvor och versioner. Börja med en ren Enterprise LTSC-ISO. Testa först i VM. Använd vanliga guiden för anpassade avbilder som redan har en svarsfil.
+
+## Uppdateringar utan internet
+
+Lägg valfria officiella x64-paket från [Microsoft Update Catalog](https://www.catalog.update.microsoft.com/) i Patches bredvid EXE-filen. Välj exempelvis en kumulativ säkerhetsuppdatering och en .NET-uppdatering för rätt version och arkitektur. Kontrollera KB-artikelns förkrav. Använd bokstäver A–Z, siffror, bindestreck, mellanslag, punkt och understreck i namnet. Börja med en siffra så att nödvändiga [kontrollpunkter](https://learn.microsoft.com/windows/deployment/update/catalog-checkpoint-cumulative-updates) hamnar först, exempelvis 01-, 02- och 03-.
+
+Öppna **Uppdateringar utan internet** och kryssa i paketen. DISM behandlar dem i listans ordning på den exporterade Windows-kopian före nätstart. Din ISO förblir oförändrad. Bygg om även när du ersätter en fil med samma namn. Inga uppdateringar hämtas automatiskt. Vid paketfel stoppas bygget. Granska Data/Deployr.log.
+
+## Skrivbord och integritet
+
+Vid första inloggningen kan du välja kompakt vy, dolda filer, full sökväg i titelraden och Den här datorn som startvy. Du kan dölja sökrutan och Widgets, stänga av reklam-ID och spelinspelning samt minska förslag. Valen gäller aktuell användare. Effekten beror på Windows-version, policy och installerade funktioner. Om internet saknas, välj **Rent** för att avmarkera WinGet-programmen.
+
+## Uppgradera från tidigare versioner
 
 Avsluta den gamla appen efter att DISM har avslutats. Packa upp i en ny tom mapp. Flytta bara ISO och Drivers. Bygg på nytt. Kör Deployr.exe som administratör. Programmet kör PowerShell självt. build.ps1 kräver en sparad profil, client.ps1 är endast för WinPE och finish.ps1 är för måldatorn.
 
@@ -84,3 +100,4 @@ go build -buildvcs=false -trimpath -ldflags="-s -w" -o Deployr.exe .
 Den här versionen har en profil och körs i förgrunden. Ingen fjärradmin, automatisk OEM-hämtning, BIOS-flashning, BitLocker-hantering eller helautomatisk kontoguide. Testa helst en klient i taget. Använd bara ett separat betrott nät. ProxyDHCP lyssnar på alla kort för initial broadcast. Undvik flera aktiva LAN. TFTP och HTTP saknar autentisering och kryptering. Alla i subnätet kan hämta installationsmaterialet. Hashvärden i WinPE upptäcker filfel men autentiserar inte själva nätstarten. Secure Boot gör inte HTTP säkert.
 
 MIT-licensen omfattar Deployrs egen kod. Go, iPXE, wimboot, Microsofts verktyg, Windows, program och drivrutiner har egna licenser. De lokala installationsfilerna ingår inte i repot. Skicka gärna en issue med modell, adapter och sista fungerande steg. Maskera serienummer, MAC-adresser och privata nätuppgifter. Bonuspoäng om du även berättar vilken kopp kaffe som hann kallna.
+
