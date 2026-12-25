@@ -1,0 +1,60 @@
+name: Deployr 0.2.1 release audit
+on:
+  workflow_dispatch:
+  push:
+    paths: ['.github/workflows/deployr-audit.yml']
+permissions:
+  contents: read
+  actions: read
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - name: Compare release with original GitHub Actions artifact and scan without execution
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          set -euo pipefail
+          file=Deployr-0.2.1-Windows-x64.zip
+          gh release download deployr-v0.2.1 -p "$file" -p SHA256SUMS.txt
+          sha256sum "$file"
+          gh api repos/$GH_REPO/actions/artifacts/17869185557/zip > original.zip
+          echo "241ad0756f5925c1d4fc08b1782cf63899a08538f1ed5c378f65ffdebc4f3cda  original.zip" | sha256sum -c -
+          unzip -p original.zip "$file" | cmp - "$file"
+          echo "Release matches original CI package"
+          sha256sum -c SHA256SUMS.txt
+          unzip -l "$file"
+          unzip -p "$file" Deployr.exe | sha256sum
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq clamav
+          sudo systemctl stop clamav-freshclam || true
+          sudo freshclam
+          clamscan --version
+          clamscan --scan-archive=yes "$file"
+  defender:
+    runs-on: windows-latest
+    timeout-minutes: 10
+    steps:
+      - name: Check release with Microsoft Defender without running the application
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        shell: powershell
+        run: |
+          $ErrorActionPreference='Stop'
+          $status=Get-MpComputerStatus
+          $status | Format-List AntivirusEnabled,AntivirusSignatureVersion,AntivirusSignatureLastUpdated
+          if(!$status.AntivirusEnabled){throw 'Defender unavailable'}
+          $scanner="$env:ProgramFiles\Windows Defender\MpCmdRun.exe"
+          try {
+            gh release download deployr-v0.2.1 -p Deployr-0.2.1-Windows-x64.zip
+            if($LASTEXITCODE){throw 'Download failed'}
+            $zip=(Get-Item Deployr-0.2.1-Windows-x64.zip).FullName
+            Get-FileHash $zip | Format-List
+            & $scanner -Scan -ScanType 3 -File $zip
+            if($LASTEXITCODE){throw "Scan exit $LASTEXITCODE"}
+          } finally {
+            Get-MpThreat | Format-List ThreatName,ThreatID,IsActive
+          }
