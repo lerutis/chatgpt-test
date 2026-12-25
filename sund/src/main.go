@@ -81,6 +81,7 @@ func listen(enable bool) error {
 }
 
 type Request struct {
+	Discord                       DiscordSettings
 	Profile                       string
 	Kind                          string
 	Routes                        map[string]string
@@ -199,6 +200,7 @@ func handle(w http.ResponseWriter, r *http.Request, password string, here bool) 
 		for _, f := range d.Feeds {
 			v := *f
 			v.URL = ""
+			v.Index = nil
 			v.Items = append([]Item{}, f.Items...)
 			for i := range v.Items {
 				x := &v.Items[i]
@@ -213,7 +215,14 @@ func handle(w http.ResponseWriter, r *http.Request, password string, here bool) 
 			}
 			feeds = append(feeds, v)
 		}
-		payload := M{"Events": d.Events, "Volumes": disks(), "Service": asService, "Plex": plex, "Limited": d.Previous != nil, "LimitError": speedError, "Host": host, "Config": c, "Feeds": feeds, "Jobs": d.Jobs, "Torrents": torrents, "Error": offline, "Seven": seven() != "", "Here": here, "Remote": d.Remote}
+		total, active := 0, 0
+		for _, f := range d.Feeds {
+			if !f.Paused && f.Error == "" {
+				active++
+				total += len(movieLists(f))
+			}
+		}
+		payload := M{"Discord": M{"Enabled": d.Discord.Enabled, "Channel": d.Discord.Channel, "HasToken": d.Discord.Token != "", "Status": discordStatus, "Count": total, "Sources": active}, "Events": d.Events, "Volumes": disks(), "Service": asService, "Plex": plex, "Limited": d.Previous != nil, "LimitError": speedError, "Host": host, "Config": c, "Feeds": feeds, "Jobs": d.Jobs, "Torrents": torrents, "Error": offline, "Seven": seven() != "", "Here": here, "Remote": d.Remote}
 		{
 			payload["Pair"] = pairing
 			payload["ServerError"] = serverError
@@ -221,15 +230,27 @@ func handle(w http.ResponseWriter, r *http.Request, password string, here bool) 
 		json.NewEncoder(w).Encode(payload)
 		return
 	}
+	if q.Action == "preview" {
+		json.NewEncoder(w).Encode(M{"Hits": movies(q.Value)})
+		return
+	}
+	oldBot := d.Discord
 	e = action(q)
 	if e == nil {
-		logEvent("Klient", map[string]string{"config": "Inställningar sparade", "select": "RSS-val skickat", "feed": "Flöde sparat", "delete": "Flöde borttaget", "refresh": "Uppdatering begärd", "remote": "Fjärråtkomst ändrad", "ignore": "Träff ignorerad", "start": "Start begärd", "stop": "Paus begärd", "verify": "Verifiering begärd", "remove": "Borttagen från kön", "link": "Länk tillagd", "file": "Torrentfil tillagd", "unpack": "Uppackning beställd", "plex": "Plex-synk begärd"}[q.Action])
+		logEvent("Klient", map[string]string{"discord": "Discord-inställningar sparade", "config": "Inställningar sparade", "select": "RSS-val skickat", "feed": "Flöde sparat", "delete": "Flöde borttaget", "refresh": "Uppdatering begärd", "remote": "Fjärråtkomst ändrad", "ignore": "Träff ignorerad", "start": "Start begärd", "stop": "Paus begärd", "verify": "Verifiering begärd", "remove": "Borttagen från kön", "link": "Länk tillagd", "file": "Torrentfil tillagd", "unpack": "Uppackning beställd", "plex": "Plex-synk begärd"}[q.Action])
 	} else {
 		logEvent("Fel", e.Error())
 		save()
 	}
 	if e == nil {
 		e = save()
+	}
+	if q.Action == "discord" {
+		if e == nil {
+			syncBot()
+		} else {
+			d.Discord = oldBot
+		}
 	}
 	if e != nil {
 		http.Error(w, e.Error(), 400)
@@ -239,6 +260,15 @@ func handle(w http.ResponseWriter, r *http.Request, password string, here bool) 
 }
 func action(q Request) error {
 	switch q.Action {
+	case "discord":
+		c := q.Discord
+		if c.Token == "" && !q.Enable {
+			c.Token = d.Discord.Token
+		}
+		if e := checkBot(c); e != nil {
+			return e
+		}
+		d.Discord = c
 	case "remote":
 		if d.Remote == q.Enable {
 			return nil
@@ -316,6 +346,7 @@ func action(q Request) error {
 			}
 			old.URL = f.URL
 			old.Items = nil
+			old.Index = nil
 			old.Ready = false
 		}
 		old.Rules = f.Rules
@@ -438,10 +469,13 @@ func runApp(dir string, ready chan bool) {
 			serverError = e.Error()
 		}
 	}
-	logEvent("System", "Sund 0.3 startad")
+	logEvent("System", "Sund 0.4 startad")
 	if e = save(); e != nil {
 		panic(e)
 	}
+	mu.Lock()
+	syncBot()
+	mu.Unlock()
 	if ready != nil {
 		if e = os.WriteFile("access.key", []byte(key), 0600); e != nil {
 			panic(e)

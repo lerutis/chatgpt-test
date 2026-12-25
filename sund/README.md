@@ -2,7 +2,11 @@
 
 Svensk Windows-klient för Transmission 4.x med RSS, automatisk uppackning och valfri Plex-koppling. Samma program styr en lokal dator eller en fjärrserver.
 
-**[Hämta Sund för Windows x64](https://github.com/lerutis/chatgpt-test/raw/refs/heads/main/sund/downloads/Sund-0.3-Windows-x64.zip)** · [Installationsguide](LAS-MIG.txt) · [Versionshistorik](CHANGELOG.md)
+**[Hämta Sund för Windows x64](https://github.com/lerutis/chatgpt-test/raw/refs/heads/main/sund/downloads/Sund-0.4-Windows-x64.zip)** · [Installationsguide](LAS-MIG.txt) · [Versionshistorik](CHANGELOG.md)
+
+## Nytt i 0.4 · Discord
+
+Skriv en filmtitel i en privat kanal, välj en av upp till fyra RSS-träffar och bekräfta. Bara personen som sökte får beställa. [Anslut boten och prova sökningen](DISCORD.md).
 
 ## Kom igång
 

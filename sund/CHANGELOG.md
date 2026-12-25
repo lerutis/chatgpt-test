@@ -1,5 +1,12 @@
 # Versionshistorik
 
+## 0.4.0 · Testversion
+
+- Discord-bot för filmbeställningar i en vald textkanal med personliga val och bekräftelse.
+- Lokalt sökindex över alla aktiva RSS-flöden, upp till 2 000 kandidater per flöde.
+- Provsökning, anslutningsstatus och botinställningar i lokal session och fjärrsession.
+- Dubblettkontroll och skydd mot upprepade klick.
+
 ## 0.3.0 · Testversion
 
 - Flera serieregler per RSS-flöde med filter för upplösning, HEVC, HDR och Dolby Vision.

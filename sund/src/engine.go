@@ -31,6 +31,7 @@ type Config struct {
 	Unpack                                 bool
 }
 type Feed struct {
+	Index                                  []Item `json:",omitempty"`
 	Rules                                  []Rule
 	ID, Name, URL, Include, Exclude, Error string
 	Auto, Paused, Ready                    bool
@@ -58,6 +59,7 @@ type Job struct {
 	Issues            []string
 }
 type Data struct {
+	Discord                   DiscordSettings
 	Events                    []Event
 	Profiles                  map[string]Profile
 	Last                      string
@@ -291,6 +293,7 @@ func refresh(f *Feed) {
 			f.Error = e.Error()
 			logEvent("RSS", f.Name+" · "+f.Error)
 		} else {
+			indexFeed(f, items)
 			seen := map[string]bool{}
 			for _, x := range items {
 				seen[x.ID] = true
@@ -331,8 +334,12 @@ func find(id string) *Feed {
 
 var adding = map[string]bool{}
 
-func queue(x Item) {
+func queue(x Item) { enqueue(x, nil) }
+func enqueue(x Item, result chan error) {
 	if adding[x.ID] || d.History[x.ID] == "Tillagd" {
+		if result != nil {
+			result <- errBad
+		}
 		return
 	}
 	adding[x.ID] = true
@@ -360,6 +367,9 @@ func queue(x Item) {
 		} else {
 			d.History[x.ID] = "Tillagd"
 			d.Titles[x.ID] = x.Title
+		}
+		if result != nil {
+			result <- e
 		}
 		logEvent("RSS", x.Title+" · "+d.History[x.ID])
 		save()

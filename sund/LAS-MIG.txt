@@ -1,9 +1,20 @@
-SUND 0.3 · WINDOWS x64 · TESTVERSION
+SUND 0.4 · WINDOWS x64 · TESTVERSION
 ====================================
 
 Sund är en fristående klient för Transmission 4.x med svensk vy.
 Samma Sund.exe används på servern och på den dator som fjärrstyr.
 Transmission och 7-Zip ingår inte. Programmet är osignerat.
+
+Discord i 0.4
+Se DISCORD.md för installation. Alla aktiva RSS-flöden ingår.
+Prova sökningen utan token på fliken Discord. Anslut boten först
+efter att du valt en privat textkanal med betrodda deltagare.
+Testad med simulerade Discord- och Transmission-anrop. Verifiera
+åtkomst till dina egna RSS-källor och din kanal före användning.
+Vid uppgradering från 0.3, avsluta Sund, spara en säkerhetskopia av
+state.bin och starta nya Sund.exe i samma Windows-konto. För tjänst,
+stoppa tjänsten Sund, ersätt Sund.exe i %ProgramFiles%\Sund som
+administratör och starta tjänsten igen. Behåll datamappen.
 
 Börja här
 Kör först i vanligt användarläge om du vill testa utan installation.
