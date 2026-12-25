@@ -49,12 +49,19 @@ jobs:
           if(!$status.AntivirusEnabled){throw 'Defender unavailable'}
           $scanner="$env:ProgramFiles\Windows Defender\MpCmdRun.exe"
           try {
+            $folder=New-Item -ItemType Directory -Path ("C:\DeployrAudit-"+[guid]::NewGuid().ToString('N'))
+            Set-Location $folder.FullName
             gh release download deployr-v0.2.1 -p Deployr-0.2.1-Windows-x64.zip
             if($LASTEXITCODE){throw 'Download failed'}
             $zip=(Get-Item Deployr-0.2.1-Windows-x64.zip).FullName
-            Get-FileHash $zip | Format-List
-            & $scanner -Scan -ScanType 3 -File $zip
-            if($LASTEXITCODE){throw "Scan exit $LASTEXITCODE"}
+            if((Get-FileHash $zip).Hash -ne '558F8F8DF50D741B8B862A9F953C059F80517D49716589E5F3801DBCE9E2EABE'){throw 'Release hash mismatch'}
+            Expand-Archive -LiteralPath $zip -DestinationPath payload
+            foreach($file in @('payload\Deployr.exe','payload\export.ps1')){
+              $path=(Get-Item $file).FullName
+              $out=& $scanner -Scan -ScanType 3 -File $path
+              $out | Write-Host
+              if($LASTEXITCODE -or ($out -match 'skipped') -or !($out -match 'found no threats')){throw "No verified clean scan of $file"}
+            }
           } finally {
             Get-MpThreat | Format-List ThreatName,ThreatID,IsActive
           }
