@@ -48,6 +48,10 @@ type Profile struct {
 
 var profile = Profile{Index: 1, Offline: true, Extensions: true, BootEx: true, Apps: []string{"7zip.7zip", "VideoLAN.VLC"}}
 
+// Console output is best effort. A paused console must never block the
+// PowerShell pipe or the HTTP state lock. The full log lives in Data.
+var consoleLines = make(chan string, 64)
+
 func report(s string) {
 	lock.Lock()
 	defer lock.Unlock()
@@ -61,7 +65,10 @@ func report(s string) {
 	if len(history) > 80 {
 		history = history[1:]
 	}
-	log.Print(s)
+	select {
+	case consoleLines <- s:
+	default:
+	}
 }
 func networks() map[string]*net.IPNet {
 	m := map[string]*net.IPNet{}
@@ -97,6 +104,11 @@ func validSelection(names []string) bool {
 	return true
 }
 func main() {
+	go func() {
+		for line := range consoleLines {
+			log.Print(line)
+		}
+	}()
 	exe, _ := os.Executable()
 	if e := os.Chdir(filepath.Dir(exe)); e != nil {
 		log.Fatal(e)
@@ -120,7 +132,7 @@ func main() {
 		log.Fatal(e)
 	}
 	url := "http://127.0.0.1:8787/"
-	fmt.Println("Deployr 0.3.1 |", url, "| Ctrl+C stops all services")
+	fmt.Println("Deployr 0.3.2 |", url, "| Ctrl+C stops all services")
 	if runtime.GOOS == "windows" {
 		exec.Command("rundll32.exe", "url.dll,FileProtocolHandler", url).Start()
 	}
@@ -244,7 +256,7 @@ func runScript(inspect bool) error {
 		return e
 	}
 	defer f.Close()
-	fmt.Fprintln(f, time.Now().Format(time.RFC3339), "Deployr 0.3.1 Inspect =", inspect)
+	fmt.Fprintln(f, time.Now().Format(time.RFC3339), "Deployr 0.3.2 Inspect =", inspect)
 	args := []string{"-NoLogo", "-NoProfile", "-NonInteractive", "-ExecutionPolicy", "Bypass", "-File", filepath.Join(mustDir(), "build.ps1")}
 	if inspect {
 		args = append(args, "-Inspect")
