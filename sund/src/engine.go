@@ -60,6 +60,7 @@ type Job struct {
 	Issues            []string
 }
 type Data struct {
+	Catalog                   CatalogConfig
 	Discord                   DiscordSettings
 	Events                    []Event
 	Profiles                  map[string]Profile
@@ -364,8 +365,11 @@ func find(id string) *Feed {
 
 var adding = map[string]bool{}
 
-func queue(x Item) { enqueue(x, nil) }
-func enqueue(x Item, result chan error) {
+func queue(x Item)                      { enqueue(x, nil) }
+func enqueue(x Item, result chan error) { enqueueTarget(x, result, "") }
+func enqueueTarget(x Item, result chan error, expected string) {
+	key, version := d.Catalog.Key, catalogVersion
+	direct := strings.HasPrefix(x.ID, "p-")
 	if adding[x.ID] || d.History[x.ID] == "Tillagd" {
 		if result != nil {
 			result <- errBad
@@ -378,7 +382,11 @@ func enqueue(x Item, result chan error) {
 	go func() {
 		var e error
 		a := M{}
-		if strings.HasPrefix(x.Link, "magnet:?") {
+		if direct {
+			var encoded string
+			encoded, e = grabLocal(key, x.Link)
+			a["metainfo"] = encoded
+		} else if strings.HasPrefix(x.Link, "magnet:?") {
 			a["filename"] = x.Link
 		} else {
 			var b []byte
@@ -390,7 +398,11 @@ func enqueue(x Item, result chan error) {
 		delete(adding, x.ID)
 		delete(pending, x.ID)
 		if e == nil {
-			e = addRouted(a, x.Kind, "")
+			if direct && version != catalogVersion {
+				e = errors.New("Källorna ändrades. Sök igen.")
+			} else {
+				e = addRouted(a, x.Kind, expected)
+			}
 		}
 		if e != nil {
 			d.History[x.ID] = "Fel · " + e.Error()

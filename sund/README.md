@@ -2,9 +2,13 @@
 
 Svensk Windows-klient för Transmission 4.x med RSS, automatisk uppackning och valfri Plex-koppling. Samma program styr en lokal dator eller en fjärrserver.
 
-**[Hämta Sund för Windows x64](https://github.com/lerutis/chatgpt-test/raw/refs/heads/main/sund/downloads/Sund-0.7-Windows-x64.zip)** · [Installationsguide](LAS-MIG.txt) · [Versionshistorik](CHANGELOG.md)
+**[Hämta Sund för Windows x64](https://github.com/lerutis/chatgpt-test/raw/refs/heads/main/sund/downloads/Sund-0.8-Windows-x64.zip)** · [Installationsguide](LAS-MIG.txt) · [Versionshistorik](CHANGELOG.md)
 
-## Nytt i 0.7 · Friare Discord-sökning
+## Nytt i 0.8 · Sök på sajterna via Prowlarr
+
+Välj **Sök** och följ [installationsguiden](DISCORD.md). Sund söker parallellt i valda torrentkällor och RSS, lokalt eller på distans. Filtrera på typ, upplösning, storlek och Freeleech. Kontrollera källa, mål och eventuell Plex-träff före hämtning.
+
+## 0.7 · Friare Discord-sökning
 
 Sök i aktiva RSS-flöden och sparade poster med delar av titlar, stavfel och blandad ordföljd. Boten visar film och TV med upp till fyra förslag. Kontrollera typ och mål innan du bekräftar. Se [Discord-guiden](DISCORD.md).
 
@@ -20,7 +24,7 @@ Under **Inställningar → Servermappar** väljer du en gemensam mapp eller sepa
 
 ## Discord
 
-Skriv en filmtitel i en privat kanal, välj en av upp till fyra RSS-träffar och bekräfta. Bara personen som sökte får beställa. [Anslut boten och prova sökningen](DISCORD.md).
+Använd `!film Titel`, `!tv Titel` eller `!sök Titel` i en privat kanal. Vanlig text ignoreras. Välj en träff och bekräfta. Bara personen som sökte får beställa. [Anslut boten och prova sökningen](DISCORD.md).
 
 ## Kom igång
 

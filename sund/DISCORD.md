@@ -4,12 +4,23 @@ Sund använder en vanlig textkanal för beställningar. Alla som kan skriva i de
 
 ## Så fungerar det
 
-1. Skriv hela eller delar av titeln i ett nytt meddelande, exempelvis **Fjorden 2026**. Det behövs inget kommando.
-2. Sund svarar med upp till fyra numrerade förslag. Välj ett nummer för att se titeln och målet. Välj **Avbryt** för att avstå.
+1. Skriv ett nytt meddelande med ett kommando. **!film Fjorden** söker film och osäkra träffar, **!tv Fjorden S01** söker TV och **!sök Fjorden** eller **!sok Fjorden** söker båda. Boten ignorerar vanlig text.
+2. Sund svarar med fyra förslag per sida, upp till 24 totalt. Använd **Visa fler** och **Föregående**. Välj ett nummer för att se titeln och målet. Välj **Avbryt** för att avstå.
 3. Klicka på **Bekräfta hämtning**. Bara den som sökte får bekräfta, inom fem minuter. Valet kan användas en gång. Vid omstart eller ny anslutning kan du behöva söka igen.
 4. Boten uppdaterar svaret när Transmission tagit emot beställningen. Det betyder att filmen ligger i kön. Uppackning och Plex-kontroll följer serverns inställningar.
 
-Sund tillåter en sökning per person var femte sekund. Direktmeddelanden, trådar, svar på andra meddelanden, länkar, andra botar och webhooks ignoreras. Använd en separat kanal för att undvika att vanlig konversation tolkas som titlar.
+Sund tillåter en sökning per person var femte sekund. Direktmeddelanden, trådar, svar på andra meddelanden, länkar, andra botar och webhooks ignoreras. Bara kommandon med ett sökord skickas till sökfunktionen.
+
+## Sök direkt med Prowlarr
+
+1. Installera [Prowlarr för Windows](https://wiki.servarr.com/prowlarr/installation/windows) på samma dator som Sund-servern. Välj Windows Service för drift utan inloggad användare. Använd port 9696, tom URL Base och lokal HTTP. Skydda Prowlarr med inloggning och begränsa åtkomst till servern.
+2. Öppna [Prowlarr på servern](http://127.0.0.1:9696). Under **Indexers → Add Indexer** väljer du en sajt i taget. Använd bara källor som tillåter användningen och material som du har rätt att hämta.
+3. **Superbits** och **TorrentDay** använder fältet **Cookie**. Logga in i webbläsaren på rätt sajt och följ **How to get the Cookie** i Prowlarr. En utgången session kräver ny inloggning och uppdaterad cookie. **TorrentLeech** använder **Username**, **Password** och vid tvåfaktorsinloggning även **Alt 2FA Token** från webbplatsens profil. Följ fälten i din installerade version. Dela aldrig kakor, tokens eller personliga länkar i chatt.
+4. Lämna **Redirect** avstängt. Välj **Test → Save** på varje sajt och prova en sökning i Prowlarr. Sund hämtar torrentfilen via Prowlarr. Sund följer inga omdirigeringar och stöder här källor som returnerar en torrentfil. Ingen separat nedladdningsklient behöver konfigureras i Prowlarr.
+5. Kopiera **Settings → General → Security → API Key** direkt till **Sund → Sök → Prowlarr**. Välj **Testa anslutning**, markera 1–8 aktiva källor och välj **Spara valda källor**. Testet kontrollerar åtkomst till Prowlarr och visar vilka källor som är aktiverade eller tillfälligt spärrade. Kontrollera sajtens inloggning med **Test** i Prowlarr.
+6. Alla sparade källor används även för Discord. Kryssrutorna vid sökfältet gäller bara den aktuella sökningen i Sund. Sökningarna skickas till valda sajter via Prowlarr. Du kan koppla från och glömma nyckeln i Sund. RSS fortsätter fungera separat.
+
+Sund frågar efter upp till 100 träffar per källa i film- och TV-kategorier och visar upp till 400 i klienten. Resultaten beror på sajtens sökfunktion. Vid noll träffar, prova originaltitel eller färre ord. Metadata som storlek, datum, seeders och Freeleech visas när de är tillgängliga. Storleksfilter utesluter poster utan känd storlek. Vid tidsgräns för en källa kan övriga ge träffar. Bekräfta i Sund inom sex minuter, på Discord inom fem.
 
 ## Anslut dina RSS-flöden
 
@@ -18,7 +29,7 @@ Sund tillåter en sökning per person var femte sekund. Direktmeddelanden, tråd
 - Alla aktiva flöden som hämtats utan fel ingår. Pausa ett flöde för att ta bort det ur sökningen. Ta bort flödet för att rensa dess lokala sökindex.
 - Vill du att alla hämtningar ska kräva godkännande? Lämna automatisk hämtning avstängd. Befintliga RSS-regler fungerar oberoende av Discord och kan själva starta nedladdningar.
 - RSS eller Atom behöver innehålla en direktlänk till en torrentfil eller magnet. En länk som leder till en inloggningssida eller presentationssida räcker inte. Sund läser inga cookies från webbläsaren.
-- Varje kontroll läser högst 250 poster. Sund sparar upp till 2 000 poster i sökhistoriken per flöde lokalt. Arkivet byggs från första hämtningen i 0.4. Sökningen omfattar bara poster som Sund har sett. Länkar kan upphöra att fungera.
+- Varje kontroll läser högst 250 poster. Sund sparar upp till 2 000 poster i sökhistoriken per flöde lokalt. Arkivet byggs från första hämtningen i 0.4. RSS-sökningen omfattar bara poster som Sund har sett. Länkar kan upphöra att fungera.
 - Sund söker i synliga RSS-rader och sparad historik. TV-träffar går till TV-mappen, filmer och bekräftade osäkra träffar till filmmappen. Kontrollera typ och titel före bekräftelse. Välj mappar under **Inställningar → Servermappar**. Om den är tom används den gemensamma mappen. Om båda är tomma stoppas beställningen.
 - Testa via **Discord → Prova botens sökning** innan du ansluter boten. Provsökningen skriver inget i kanalen.
 

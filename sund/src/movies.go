@@ -14,6 +14,11 @@ type DiscordSettings struct {
 	Channel, Token string
 }
 type MovieHit struct {
+	Ref, Source, Date     string
+	Size                  int64
+	Seeders               *int
+	Pixels                int
+	Free                  bool
 	ID, Title, Note, Kind string
 	Score                 int `json:"-"`
 }
@@ -112,6 +117,10 @@ func movieNote(x Item, known map[string]string) string {
 	return ""
 }
 func movies(query string) []MovieHit {
+	hits := rssHits(query)
+	return hits[:min(len(hits), 4)]
+}
+func rssHits(query string) []MovieHit {
 	hits := []MovieHit{}
 	if !validQuery(query) {
 		return hits
@@ -142,9 +151,7 @@ func movies(query string) []MovieHit {
 		}
 	}
 	sort.SliceStable(hits, func(i, j int) bool { return hits[i].Score > hits[j].Score })
-	if len(hits) > 4 {
-		hits = hits[:4]
-	}
+
 	return hits
 }
 func checkBot(c DiscordSettings) error {
@@ -162,8 +169,23 @@ func checkBot(c DiscordSettings) error {
 	}
 	return nil
 }
-func allowedMovie(hit MovieHit) (Item, string) {
-	x, ok := movieByID(hit.ID)
+func allowedMovie(hit MovieHit) (Item, string) { return checkedItem(hit, "") }
+func checkedItem(hit MovieHit, kind string) (Item, string) {
+	var x Item
+	ok := false
+	if hit.Ref != "" {
+		v, exists := choices[hit.Ref]
+		if !exists || v.Until <= now() || v.Hit.ID != hit.ID {
+			return x, "Valet har gått ut. Sök igen."
+		}
+		if v.Item.ID != "" {
+			x = v.Item
+			ok = true
+		}
+	}
+	if !ok {
+		x, ok = movieByID(hit.ID)
+	}
 	if !ok || caption(x.Title) != hit.Title || x.Kind != hit.Kind {
 		return x, "Träffen har ändrats eller flödet är inte aktivt. Sök igen."
 	}
@@ -180,7 +202,9 @@ func allowedMovie(hit MovieHit) (Item, string) {
 	if note != hit.Note {
 		return x, "Biblioteket har ändrats. Sök igen."
 	}
-	if x.Kind != "TV" {
+	if kind != "" {
+		x.Kind = kind
+	} else if x.Kind != "TV" {
 		x.Kind = "Film"
 	}
 	if _, err := destination(x.Kind); err != nil {

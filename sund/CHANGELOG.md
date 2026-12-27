@@ -1,5 +1,11 @@
 # Versionshistorik
 
+## 0.8.0 · Testversion
+
+- Ny sökflik med valbara RSS- och Prowlarr-källor, filter, sortering och målkontroll.
+- Prowlarr på serverns lokala port 9696. Inloggningsuppgifter för sajterna hanteras i Prowlarr.
+- Discord kräver !film, !tv, !sök eller !sok och visar fyra förslag per sida.
+
 ## 0.7.0 · Testversion
 
 - Discord och provsökning söker både i aktuella RSS-listor och historik från aktiva flöden.

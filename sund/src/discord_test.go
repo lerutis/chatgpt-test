@@ -113,12 +113,18 @@ func checkDelivery(t *testing.T, title, folder string) {
 		}
 		return &http.Response{StatusCode: 200, Header: make(http.Header), Body: io.NopCloser(strings.NewReader(`{"id":"answer","channel_id":"channel"}`))}, nil
 	})}
-	msg := &dg.Message{Content: "Fjodren", ChannelID: "channel", GuildID: "server", ID: "request", Author: &dg.User{ID: "owner", Bot: true}}
+	msg := &dg.Message{Content: "!sök Fjodren", ChannelID: "channel", GuildID: "server", ID: "request", Author: &dg.User{ID: "owner", Bot: true}}
 	b.message(s, &dg.MessageCreate{Message: msg})
 	if len(bodies) != 0 {
 		t.Fatal("bot")
 	}
 	msg.Author.Bot = false
+	msg.Content = "Fjorden"
+	b.message(s, &dg.MessageCreate{Message: msg})
+	if len(bodies) != 0 || len(b.last) != 0 {
+		t.Fatal("ordinary chat triggered a search")
+	}
+	msg.Content = "!sök Fjodren"
 	b.message(s, &dg.MessageCreate{Message: msg})
 	if len(b.tickets) != 1 || !strings.Contains(bodies[0], "Fjorden") {
 		t.Fatal(bodies)

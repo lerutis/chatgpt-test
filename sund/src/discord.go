@@ -104,8 +104,29 @@ func (b *bot) connect() {
 		}
 	}
 }
+func botQuery(content string) (string, string) {
+	fields := strings.Fields(content)
+	if len(fields) < 2 || strings.ContainsAny(content, "\r\n") {
+		return "", ""
+	}
+	kind := ""
+	switch strings.ToLower(fields[0]) {
+	case "!film":
+		kind = "Film"
+	case "!tv":
+		kind = "TV"
+	case "!sök", "!sok":
+	default:
+		return "", ""
+	}
+	q := strings.Join(fields[1:], " ")
+	if !validQuery(q) {
+		return "", ""
+	}
+	return q, kind
+}
 func (b *bot) accepts(m *dg.Message) bool {
-	return m != nil && m.ChannelID == b.cfg.Channel && m.GuildID != "" && m.Author != nil && !m.Author.Bot && m.WebhookID == "" && m.Type == dg.MessageTypeDefault && validQuery(m.Content)
+	return m != nil && m.ChannelID == b.cfg.Channel && m.GuildID != "" && m.Author != nil && !m.Author.Bot && m.WebhookID == "" && m.Type == dg.MessageTypeDefault
 }
 func (b *bot) reserve(user string) bool {
 	b.lock.Lock()
@@ -133,25 +154,50 @@ func button(id, label string, style dg.ButtonStyle) dg.MessageComponent {
 func row(buttons ...dg.MessageComponent) []dg.MessageComponent {
 	return []dg.MessageComponent{dg.ActionsRow{Components: buttons}}
 }
-func suggestions(hits []MovieHit, key, empty string) (string, []dg.MessageComponent) {
+func hitDetails(h MovieHit) string {
+	text := h.Kind + " · " + h.Source
+	if h.Size > 0 {
+		text += fmt.Sprintf(" · %.1f GiB", float64(h.Size)/(1<<30))
+	}
+	if h.Seeders != nil {
+		text += fmt.Sprintf(" · %d seeders", *h.Seeders)
+	}
+	if h.Free {
+		text += " · Freeleech"
+	}
+	return text
+}
+func suggestions(hits []MovieHit, key, empty string, offset int) (string, []dg.MessageComponent) {
 	if len(hits) == 0 {
 		return empty, nil
 	}
-	text := "**RSS-förslag** · välj en version inom 5 minuter\n"
+	text := "**Sökresultat** · välj inom 5 minuter\n"
 	var buttons []dg.MessageComponent
-	for i, h := range hits {
-		text += fmt.Sprintf("\n**%d.** %s", i+1, h.Kind+" · "+h.Title)
+	for j, h := range hits[offset:min(len(hits), offset+4)] {
+		i := offset + j
+		text += fmt.Sprintf("\n**%d.** %s", i+1, h.Title+"\n"+hitDetails(h))
 		if h.Note != "" {
 			text += " · " + h.Note
 		}
 		buttons = append(buttons, button(key+":"+strconv.Itoa(i), "Välj "+strconv.Itoa(i+1), dg.PrimaryButton))
 	}
-	buttons = append(buttons, button(key+":cancel", "Avbryt", dg.SecondaryButton))
-	return text, row(buttons...)
+	nav := []dg.MessageComponent{}
+	if offset > 0 {
+		nav = append(nav, button(key+":p"+strconv.Itoa(offset-4), "Föregående", dg.SecondaryButton))
+	}
+	if offset+4 < len(hits) {
+		nav = append(nav, button(key+":p"+strconv.Itoa(offset+4), "Visa fler", dg.SecondaryButton))
+	}
+	nav = append(nav, button(key+":cancel", "Avbryt", dg.SecondaryButton))
+	return text, append(row(buttons...), row(nav...)...)
 }
 func (b *bot) message(s *dg.Session, e *dg.MessageCreate) {
 	m := e.Message
-	if b.ctx.Err() != nil || !b.accepts(m) || !b.reserve(m.Author.ID) {
+	if b.ctx.Err() != nil || !b.accepts(m) {
+		return
+	}
+	q, kind := botQuery(m.Content)
+	if q == "" || !b.reserve(m.Author.ID) {
 		return
 	}
 	mu.Lock()
@@ -159,14 +205,11 @@ func (b *bot) message(s *dg.Session, e *dg.MessageCreate) {
 		mu.Unlock()
 		return
 	}
-	hits := movies(m.Content)
-	empty := ""
-	if len(hits) == 0 {
-		empty = noHits()
-	}
 	mu.Unlock()
+	reply := lookup(b.ctx, q, nil, true, 24, kind)
+	hits := reply.Hits
 	k := token()
-	content, buttons := suggestions(hits, k, empty)
+	content, buttons := suggestions(hits, k, reply.Reason, 0)
 	if b.ctx.Err() != nil {
 		return
 	}
@@ -184,6 +227,8 @@ func (b *bot) message(s *dg.Session, e *dg.MessageCreate) {
 }
 
 type decision struct {
+	Page        []MovieHit
+	Offset      int
 	Hit         MovieHit
 	Action, Key string
 }
@@ -206,14 +251,21 @@ func (b *bot) take(custom, actor, guild, channel, message string) (decision, boo
 	}
 	if op == "yes" && r.Choice >= 0 {
 		delete(b.tickets, k)
-		return decision{r.Hits[r.Choice], op, k}, true
+		return decision{Hit: r.Hits[r.Choice], Action: op, Key: k}, true
+	}
+	if strings.HasPrefix(op, "p") && r.Choice < 0 {
+		offset, e := strconv.Atoi(op[1:])
+		if e != nil || offset < 0 || offset >= len(r.Hits) || offset%4 != 0 {
+			return decision{}, false
+		}
+		return decision{Page: r.Hits, Offset: offset, Action: "page", Key: k}, true
 	}
 	i, e := strconv.Atoi(op)
 	if e != nil || i < 0 || i >= len(r.Hits) || r.Choice >= 0 {
 		return decision{}, false
 	}
 	r.Choice = i
-	return decision{r.Hits[i], "choose", k}, true
+	return decision{Hit: r.Hits[i], Action: "choose", Key: k}, true
 }
 func (b *bot) click(s *dg.Session, e *dg.InteractionCreate) {
 	i := e.Interaction
@@ -244,6 +296,11 @@ func (b *bot) click(s *dg.Session, e *dg.InteractionCreate) {
 			b.status("Kunde inte uppdatera svaret i Discord")
 		}
 	}
+	if v.Action == "page" {
+		text, parts := suggestions(v.Page, v.Key, "", v.Offset)
+		edit(text, parts...)
+		return
+	}
 	if v.Action == "cancel" {
 		edit("Avbrutet. Ingen hämtning beställdes.")
 		return
@@ -265,7 +322,7 @@ func (b *bot) click(s *dg.Session, e *dg.InteractionCreate) {
 			target = "Gemensam mapp"
 		}
 		mu.Unlock()
-		text := "**" + v.Hit.Title + "**\nMål · " + target
+		text := "**" + v.Hit.Title + "**\n" + hitDetails(v.Hit) + "\nMål · " + target
 		if v.Hit.Note != "" {
 			text += "\n" + v.Hit.Note
 		}

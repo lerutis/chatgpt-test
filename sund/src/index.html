@@ -24,15 +24,21 @@ body.dragging #fileDrop{display:flex}
  @keyframes rotate{to{transform:rotate(360deg)}}
  progress::-webkit-progress-value{transition:width .35s ease}
 }
+#setup summary{cursor:pointer;color:#006658;font-weight:600}#setup li{margin:8px 0}#setup ol{padding-left:22px}
+#sorting .row,#results .panel,.sources,#probeRows{margin-top:14px}
+.sources label,#sorting label{margin:3px 4px 12px 0}
+#sorting select{width:auto;flex:1;min-width:120px}
+#results{margin-top:18px}#results b{overflow-wrap:anywhere}
 </style>
-<aside><b class="brand"><svg viewBox="0 0 28 28" style="stroke:#102839;stroke-width:3"><path d="M4 12 Q9 5 14 11 T24 10 M4 19 Q9 12 14 18 T24 17"/></svg>Sund</b><div class="cap">Bibliotek</div><div id="nav" style="display:contents"></div><div class="fill"></div><button id="session" onclick="sessionDialog()"></button><small style="padding:6px 12px">Sund 0.7 · Transmission</small></aside>
+<aside><b class="brand"><svg viewBox="0 0 28 28" style="stroke:#102839;stroke-width:3"><path d="M4 12 Q9 5 14 11 T24 10 M4 19 Q9 12 14 18 T24 17"/></svg>Sund</b><div class="cap">Bibliotek</div><div id="nav" style="display:contents"></div><div class="fill"></div><button id="session" onclick="sessionDialog()"></button><small style="padding:6px 12px">Sund 0.8 · Transmission</small></aside>
 <div id="fileDrop"><b>Släpp för att lägga till</b><small>Välj mapp och bekräfta i nästa steg</small></div><main><header><h1 id="heading"></h1><div id="actions" class="row"></div></header><div class="warn" id="notice" onclick="if(s)go(3);else sessionDialog()"></div><div id="tools" class="bar"></div><div id="content"></div></main><dialog id="modal"></dialog><div id="toast" hidden></div>
 <script>
 if(location.hash.length===44){sessionStorage.setItem('sundKey',location.hash.slice(1));history.replaceState(null,'','/')}
 window.sundKey=sessionStorage.getItem('sundKey')||''
 const $=id=>document.getElementById(id),esc=v=>String(v??'').replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';')
 const paths=['M4 7h15l-4-4M20 17H5l4 4','M4 4a16 16 0 0 1 16 16M4 11a9 9 0 0 1 9 9M5 19h1v1H5z','M3 7l9-4 9 4v10l-9 4-9-4zM3 7l9 5 9-5M12 12v9','M4 6h6m4 0h6M4 18h10m4 0h2M10 3v6m6 6v6','M3 4h18v13H3zM8 21h8M12 17v4','M4 3h16v13H9l-5 5zM8 8h8M8 12h5']
-const icon=i=>'<svg viewBox="0 0 24 24"><path d="'+paths[i]+'"/></svg>',titles=['Överföringar','RSS-flöden','Uppackning & Plex','Inställningar','Aktivitetslogg','Discord']
+paths.push('M17 10a7 7 0 1 1-14 0 7 7 0 1 1 14 0M15 15l6 6')
+const icon=i=>'<svg viewBox="0 0 24 24"><path d="'+paths[i]+'"/></svg>',titles=['Överföringar','RSS-flöden','Uppackning & Plex','Inställningar','Aktivitetslogg','Discord','Sök']
 let loading=false,tab=0,s,selected=new Set(),routes={},filter='',search='',peer={},timer,seq=0
 function toast(t){clearTimeout(timer);$('toast').hidden=false;$('toast').textContent=t;timer=setTimeout(()=>$('toast').hidden=true,5500)}
 async function api(Action,data={},target=peer){let r=await fetch('/api',{method:'POST',headers:{'X-Sund':'__KEY__'},body:JSON.stringify({Action,...data,...target})});if(!r.ok)throw Error(await r.text());return r.json()}
@@ -201,7 +207,7 @@ function go(i,keep=false){
  if(!s)return;if(i===0&&tab!==0)latest=null;if(!keep){selected.clear();routes={};filter=search=''}tab=i;nextLive()
  $('nav').innerHTML=titles.map((t,j)=>'<button class="'+(i==j?'active':'')+'" onclick="go('+j+')">'+icon(j)+t+'</button>').join('')
  reviewBadge();$('heading').textContent=titles[i];$('actions').innerHTML=['<button class="primary" onclick="addDialog()">＋ Lägg till</button>','<button onclick="run(\'refresh\',{},\'Uppdaterar flöden…\')">Uppdatera</button><button class="primary" onclick="feedDialog()">＋ Nytt flöde</button>','','','',''][i]
- if(i==5)return discordPage();if(i==4)return eventLog()
+ if(i==6)return searchPage();if(i==5)return discordPage();if(i==4)return eventLog()
  let opts=i==0?[['active','Laddar ned'],['seed','Delar'],['pause','Pausade']]:i==1?[['review','För godkännande'],...s.Feeds.map(f=>[f.ID,f.Name])]:[['warn','Att granska'],['done','Uppackade']]
  $('tools').innerHTML=i==3?'':'<div class="row"><select onchange="filter=this.value;selected.clear();draw()"><option value="">Alla '+['överföringar','flöden','jobb'][i]+'</option>'+opts.map(([id,n])=>'<option value="'+esc(id)+'" '+(id===filter?'selected':'')+'>'+esc(n)+'</option>').join('')+'</select><input id="search" placeholder="Sök efter namn…" value="'+esc(search)+'" oninput="search=this.value;draw()"></div><div class="row" id="batch"></div>'
  draw()
@@ -260,7 +266,7 @@ function moveDialog(){
 }
 function draw(){
  if(!s)return
- if(tab==5)return discordInfo();if(tab==4)return renderLog();if(tab==3)return settings()
+ if(tab==6)return;if(tab==5)return discordInfo();if(tab==4)return renderLog();if(tab==3)return settings()
  batch();let rows='',top='',ts=s.Torrents||[]
  if(!tab){
  let sum=k=>bytes(ts.reduce((a,t)=>a+t[k],0))+'/s'
@@ -462,12 +468,94 @@ function plexPanel(){
 function diskPanel(){
  return '<div class="panel pad"><h2>Diskutrymme</h2>'+box('disk','Kontrollera ledigt utrymme före start',s.Config.CheckDisk)+field('reserve','Lämna minst så här många GiB lediga',s.Config.Reserve,'number')+'<small>Vid automatisk uppackning beräknas en extra kopia av arkivets storlek. Magnetlänkar kontrolleras även när metadata finns.</small><div class="grid">'+Object.entries(s.Volumes||{}).map(([k,v])=>'<div style="margin-top:12px"><b>'+k+' · '+esc(v.Error||bytes(v.Free)+' ledigt')+'</b><div class="path">'+esc(v.Path)+'</div></div>').join('')+'</div></div>'
 }
+
+function searchPage(){
+ $('tools').innerHTML=''
+ $('actions').innerHTML='<button onclick="go(6)">Ny sökning</button>'
+ const cfg=s.Catalog
+ if(!cfg){$('content').innerHTML=empty('Uppdatera servern','Sök kräver Sund 0.8 på båda datorerna.');return}
+ const src=cfg.Sources||[]
+ const owner=peer
+ $('content').innerHTML=`
+ <div class="panel pad">
+ <form id="lookupForm"><div class="row"><input id="terms" class="fill" required maxlength="96" placeholder="Sök efter film, serie eller avsnitt…" aria-label="Titel"><button class="primary" id="findTitle">Sök</button></div>
+ <div class="row sources">${box('useRSS','RSS',true)}${src.map(x=>box('src'+x.ID,esc(x.Name),true)).join('')}</div></form>
+ <details id="setup" ${cfg.Enabled?'':'open'}><summary>⚙ Prowlarr · ${cfg.Enabled?src.length+' valda källor':'Anslut för direktsökning'}</summary>
+ <ol><li>Installera <a href="https://prowlarr.com/#download" target="_blank" rel="noreferrer">Prowlarr för Windows</a> som tjänst på <b>${esc(s.Host)}</b>.</li>
+ <li>Öppna ${s.Here?'<a href="http://127.0.0.1:9696" target="_blank" rel="noreferrer">Prowlarr</a>':'Prowlarr på servern (http://127.0.0.1:9696)'}. Lägg till sajterna under <b>Indexers → Add Indexer</b>. Välj <b>Test</b> och <b>Save</b> för varje sajt.</li>
+ <li>Hämta <b>Settings → General → Security → API Key</b>. Sajtens inloggning stannar i Prowlarr.</li></ol>
+ ${field('catalogKey','Prowlarr API Key','','password',cfg.Enabled?'Sparad · lämna tom för att behålla':'Klistra in här')}
+ <div class="row"><button id="probe">Testa anslutning</button>${cfg.Enabled?'<button id="disconnect" class="link">Koppla från och glöm nyckeln</button>':''}</div>
+ <div id="probeRows" aria-live="polite"></div></details></div>
+ <div id="finderStatus" class="sub" role="status"></div>
+ <div id="sorting" hidden><div class="row">
+ <select id="typeFilter" aria-label="Typ"><option value="">Alla typer</option><option>Film</option><option>TV</option><option>Standard</option></select>
+ <select id="qualityFilter" aria-label="Upplösning"><option value="">Upplösning</option>${[2160,1080,720,480].map(n=>'<option value="'+n+'">'+n+'p</option>').join('')}</select>
+ <select id="sizeFilter" aria-label="Storlek"><option value="">Storlek</option><option value="5">Upp till 5 GiB</option><option value="15">Upp till 15 GiB</option><option value="40">Upp till 40 GiB</option><option value="-1">Över 40 GiB</option></select>
+ <select id="sortBy" aria-label="Sortera"><option value="">Relevans</option><option value="Seeders">Flest seeders</option><option value="Pixels">Högst upplösning</option><option value="Size">Störst först</option><option value="Date">Nyast först</option></select>${box('freeOnly','Freeleech',false)}</div></div>
+ <div id="results"></div>`
+ const info=$('probeRows'),key=$('catalogKey'),status=$('finderStatus'),results=$('results'),submit=$('findTitle')
+ key.oninput=()=>info.replaceChildren()
+ if($('disconnect'))$('disconnect').onclick=()=>{if(confirm('Ta bort Prowlarr-kopplingen från Sund?'))run('catalog',{Enable:false})}
+ $('probe').onclick=async function(){
+  const Value=key.value.trim()
+  info.textContent='Ansluter…';this.disabled=true
+  try{
+   const {Sources}=await api('probe',{Value})
+   if(key.value.trim()!==Value||!info.isConnected)return
+   info.innerHTML='<p>Ansluten · '+Sources.length+' torrentkällor. Valda källor används även av Discord.</p>'+Sources.map(x=>'<label><input id="pickSrc'+x.ID+'" type="checkbox" '+(!x.Enabled?'disabled':src.some(y=>y.ID===x.ID)?'checked':'')+'> '+esc(x.Name)+' · '+(!x.Enabled?'Avstängd':x.Blocked?'Tillfälligt spärrad':'Aktiverad')+'</label>').join('')+'<button id="connect" class="primary">Spara valda källor</button>'
+   $('connect').onclick=async function(){
+    const Indexers=Sources.filter(x=>$('pickSrc'+x.ID).checked).map(x=>x.ID)
+    if(!Indexers.length)return toast('Välj en källa först.')
+    this.disabled=true
+    try{await api('catalog',{Enable:true,Value,Indexers});if(owner===peer){toast('Prowlarr anslutet');await load(true)}}catch(e){toast(e.message)}finally{this.disabled=false}
+   }
+  }catch(e){info.textContent=e.message}finally{this.disabled=false}
+ }
+ let hits=[]
+ function show(){
+  const kind=val('typeFilter'),quality=+val('qualityFilter'),size=+val('sizeFilter'),sort=val('sortBy')
+  const rows=hits.filter(h=>(!kind||kind===h.Kind)&&(!quality||quality===h.Pixels)&&(!size||(size<0?h.Size>40*2**30:h.Size&&h.Size<=size*2**30))&&(!$('freeOnly').checked||h.Free))
+  if(sort)rows.sort((a,b)=>sort==='Date'?b.Date.localeCompare(a.Date):(b[sort]??-1)-(a[sort]??-1))
+  results.innerHTML='<small>'+rows.length+' av '+hits.length+' förslag</small><div class="panel">'+rows.map((h,i)=>`<div class="row"><div class="fill"><b>${esc(h.Title)}</b><div class="sub">${esc([h.Kind,h.Source,h.Size?bytes(h.Size):'',h.Seeders!=null?h.Seeders+' seeders':'',h.Date.slice(0,10)].filter(Boolean).join(' · '))}</div><div class="warn">${esc(h.Note)}</div></div>${h.Free?'<span class="pill">Freeleech</span>':''}<button data-row="${i}" class="small">Välj</button></div>`).join('')+'</div>'
+  results.querySelectorAll('button').forEach(b=>b.onclick=()=>{
+   const h=rows[b.dataset.row]
+   dialog('Bekräfta hämtning','<b>'+esc(h.Title)+'</b><p>'+esc(h.Source)+' · '+esc(h.Note)+'</p><label>Mål på '+esc(s.Host)+'<select id="orderKind">'+options(h.Kind)+'</select></label><div id="orderPath" class="path"></div>','Hämta',async()=>{
+    const Kind=val('orderKind'),Expected=destFor(Kind)
+    if(!Expected||servicePath(Expected))throw Error('Kontrollera servermappen i Inställningar.')
+    await api('order',{ID:h.Ref,Kind,Expected},owner)
+    b.textContent='Tillagd';b.disabled=true
+    $('modal').close();toast('Tillagd i Transmission')
+   })
+   const pick=$('orderKind')
+   pick.onchange=()=>$('orderPath').textContent=destFor(pick.value)||'Mapp saknas'
+   pick.onchange()
+  })
+ }
+ $('sorting').onchange=show
+ $('lookupForm').onsubmit=async e=>{
+  e.preventDefault()
+  const Indexers=src.filter(x=>$('src'+x.ID).checked).map(x=>x.ID),Enable=$('useRSS').checked
+  if(!Enable&&!Indexers.length)return toast('Välj minst en källa.')
+  submit.disabled=true;status.textContent='Söker…';results.replaceChildren();$('sorting').hidden=true
+  try{
+   const v=await api('lookup',{Indexers,Enable,Value:val('terms')})
+   if(!results.isConnected)return
+   status.textContent=[v.Reason,...v.Status].filter(Boolean).join('   •   ')
+   hits=v.Hits
+   if(hits.length){$('sorting').hidden=false;show()}
+  }catch(x){status.textContent=x.message}finally{submit.disabled=false}
+ }
+ $('terms').focus()
+}
+
+
 function discordInfo(){
  if(!$('discordStatus'))return
  let bot=s.Discord
  $('discordStatus').textContent=bot.Status
  $('discordStatus').className='pill '+(!bot.Enabled?'muted':bot.Status==='Ansluten'?'':'warn')
- $('catalog').textContent=bot.Sources+' aktiva flöden · '+bot.Count.toLocaleString('sv-SE')+' indexerade poster'
+ $('catalog').textContent=bot.Sources+' aktiva flöden · '+bot.Count.toLocaleString('sv-SE')+' RSS-poster · '+(s.Catalog?.Sources?.length||0)+' Prowlarr-källor'
 }
 function discordPage(){
  $('tools').innerHTML=''
@@ -476,7 +564,7 @@ function discordPage(){
  <div class="panel pad">
  <div class="bar"><h2 style="margin:0">Film och TV</h2><span id="discordStatus"></span></div>
  <div class="sub" id="catalog"></div>
- <p>Alla i den valda textkanalen kan skriva en film- eller serietitel. Den som sökte får fem minuter att välja version och bekräfta hämtningen.</p>
+ <p>Skriv <b>!film Titel</b>, <b>!tv Serie</b> eller <b>!sök Titel</b>. Vanliga meddelanden ignoreras. Den som sökte får fem minuter att välja version och bekräfta hämtningen.</p>
  <form id="botForm">
  <div class="grid">${field('discordChannel','Kanal-ID',b.Channel,'text','Kopiera kanal-ID i Discord')}${field('discordToken','Bot-token','','password',b.HasToken?'Sparad · lämna tom för att behålla':'Från Discord Developer Portal')}</div>
  ${box('discordEnabled','Lyssna i den här kanalen',b.Enabled)}
@@ -484,8 +572,8 @@ function discordPage(){
  </form></div>
  <div class="panel pad">
  <h2>Prova botens sökning</h2>
- <form id="testSearch" class="row"><input class="fill" required maxlength="96" id="movieQuery" placeholder="Titel, delar av ord eller avsnitt" aria-label="Titel"><button>Sök i flöden</button></form>
- <p class="sub">Visar samma förslag som boten. Testet skickar inget till Discord och startar inga nedladdningar.</p>
+ <form id="testSearch" class="row"><input class="fill" required maxlength="96" id="movieQuery" placeholder="Titel, delar av ord eller avsnitt" aria-label="Titel"><button>Prova sökning</button></form>
+ <p class="sub">Skriv bara titeln för att prova en sökning i film och TV. Testet skickar inget till Discord och startar inga nedladdningar.</p>
  <div id="movieResults" aria-live="polite"></div></div>
  <div class="panel pad"><h2>Anslut Discord</h2>
  <ol style="padding-left:20px;line-height:1.9"><li>Skapa en app i <a href="https://discord.com/developers/applications" target="_blank" rel="noreferrer">Discord Developer Portal</a>. Aktivera <b>Message Content Intent</b> under Bot.</li>
@@ -502,7 +590,7 @@ function discordPage(){
  $('testSearch').onsubmit=async e=>{
  e.preventDefault();let out=$('movieResults');out.textContent='Söker…'
  try{let v=await api('preview',{Value:val('movieQuery')})
- out.innerHTML=v.Hits.map((h,i)=>'<div class="row" style="border-top:1px solid #e6ebef;padding:12px 0"><span class="pill">'+(i+1)+'</span><b class="fill">'+esc(h.Kind||'')+' · '+esc(h.Title)+'</b>'+(h.Note?'<span class="pill warn">'+esc(h.Note)+'</span>':'')+'</div>').join('')||'<p>'+esc(v.Reason||'Ingen träff i RSS-indexet.')+'</p>'
+ out.innerHTML=v.Hits.map((h,i)=>'<div class="row" style="border-top:1px solid #e6ebef;padding:12px 0"><span class="pill">'+(i+1)+'</span><b class="fill">'+esc(h.Kind||'')+' · '+esc(h.Source||'RSS')+' · '+esc(h.Title)+'</b>'+(h.Note?'<span class="pill warn">'+esc(h.Note)+'</span>':'')+'</div>').join('')||'<p>'+esc(v.Reason||'Ingen träff i RSS-indexet.')+'</p>'
  }catch(err){out.textContent=err.message}}
 }
 

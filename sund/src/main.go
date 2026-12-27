@@ -82,6 +82,7 @@ func listen(enable bool) error {
 }
 
 type Request struct {
+	Indexers                      []int
 	Expected                      string
 	Targets, Sources              map[string]string
 	Discord                       DiscordSettings
@@ -211,6 +212,11 @@ func handle(w http.ResponseWriter, r *http.Request, password string, here bool) 
 		http.Error(w, "Session avslutad", 403)
 		return
 	}
+	switch q.Action {
+	case "lookup", "preview", "order", "probe", "catalog":
+		catalogRequest(w, r, q)
+		return
+	}
 	if q.Action == "live" {
 		c, session := d.Config, sid
 		mu.Unlock()
@@ -267,6 +273,7 @@ func handle(w http.ResponseWriter, r *http.Request, password string, here bool) 
 		}
 		payload := M{"Live": true, "DefaultDir": defaultDir, "IncompleteDir": incompleteDir, "Discord": M{"Enabled": d.Discord.Enabled, "Channel": d.Discord.Channel, "HasToken": d.Discord.Token != "", "Status": discordStatus, "Count": total, "Sources": active}, "Events": d.Events, "Volumes": disks(), "Service": asService, "Plex": plex, "Limited": d.Previous != nil, "LimitError": speedError, "Host": host, "Config": c, "Feeds": feeds, "Jobs": d.Jobs, "Torrents": torrents, "Error": offline, "Seven": seven() != "", "Here": here, "Remote": d.Remote}
 		{
+			payload["Catalog"] = M{"Enabled": d.Catalog.Key != "", "Sources": d.Catalog.Sources}
 			payload["Pair"] = pairing
 			payload["ServerError"] = serverError
 		}
@@ -280,15 +287,6 @@ func handle(w http.ResponseWriter, r *http.Request, password string, here bool) 
 		return
 	}
 	defer mu.Unlock()
-	if q.Action == "preview" {
-		hits := movies(q.Value)
-		reason := ""
-		if len(hits) == 0 {
-			reason = noHits()
-		}
-		json.NewEncoder(w).Encode(M{"Hits": hits, "Reason": reason})
-		return
-	}
 	revision++
 	oldBot := d.Discord
 	e = action(q)
@@ -555,7 +553,7 @@ func runApp(dir string, ready chan bool) {
 			serverError = e.Error()
 		}
 	}
-	logEvent("System", "Sund 0.7 startad")
+	logEvent("System", "Sund 0.8 startad")
 	if e = save(); e != nil {
 		panic(e)
 	}
