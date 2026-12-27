@@ -25,7 +25,7 @@ body.dragging #fileDrop{display:flex}
  progress::-webkit-progress-value{transition:width .35s ease}
 }
 </style>
-<aside><b class="brand"><svg viewBox="0 0 28 28" style="stroke:#102839;stroke-width:3"><path d="M4 12 Q9 5 14 11 T24 10 M4 19 Q9 12 14 18 T24 17"/></svg>Sund</b><div class="cap">Bibliotek</div><div id="nav" style="display:contents"></div><div class="fill"></div><button id="session" onclick="sessionDialog()"></button><small style="padding:6px 12px">Sund 0.6 · Transmission</small></aside>
+<aside><b class="brand"><svg viewBox="0 0 28 28" style="stroke:#102839;stroke-width:3"><path d="M4 12 Q9 5 14 11 T24 10 M4 19 Q9 12 14 18 T24 17"/></svg>Sund</b><div class="cap">Bibliotek</div><div id="nav" style="display:contents"></div><div class="fill"></div><button id="session" onclick="sessionDialog()"></button><small style="padding:6px 12px">Sund 0.7 · Transmission</small></aside>
 <div id="fileDrop"><b>Släpp för att lägga till</b><small>Välj mapp och bekräfta i nästa steg</small></div><main><header><h1 id="heading"></h1><div id="actions" class="row"></div></header><div class="warn" id="notice" onclick="if(s)go(3);else sessionDialog()"></div><div id="tools" class="bar"></div><div id="content"></div></main><dialog id="modal"></dialog><div id="toast" hidden></div>
 <script>
 if(location.hash.length===44){sessionStorage.setItem('sundKey',location.hash.slice(1));history.replaceState(null,'','/')}
@@ -474,17 +474,17 @@ function discordPage(){
  let b=s.Discord
  $('content').innerHTML=`
  <div class="panel pad">
- <div class="bar"><h2 style="margin:0">Filmbeställningar</h2><span id="discordStatus"></span></div>
+ <div class="bar"><h2 style="margin:0">Film och TV</h2><span id="discordStatus"></span></div>
  <div class="sub" id="catalog"></div>
- <p>Alla i den valda textkanalen kan skriva en filmtitel. Den som sökte får fem minuter att välja version och bekräfta hämtningen.</p>
+ <p>Alla i den valda textkanalen kan skriva en film- eller serietitel. Den som sökte får fem minuter att välja version och bekräfta hämtningen.</p>
  <form id="botForm">
  <div class="grid">${field('discordChannel','Kanal-ID',b.Channel,'text','Kopiera kanal-ID i Discord')}${field('discordToken','Bot-token','','password',b.HasToken?'Sparad · lämna tom för att behålla':'Från Discord Developer Portal')}</div>
  ${box('discordEnabled','Lyssna i den här kanalen',b.Enabled)}
  <div class="row"><button class="primary">Spara och anslut</button>${b.HasToken?'<button type="button" class="link" id="forgetBot">Koppla från och glöm token</button>':''}</div>
  </form></div>
  <div class="panel pad">
- <h2>Prova en filmsökning</h2>
- <form id="testSearch" class="row"><input class="fill" required maxlength="96" id="movieQuery" placeholder="Filmtitel, år eller upplösning" aria-label="Filmtitel"><button>Sök i flöden</button></form>
+ <h2>Prova botens sökning</h2>
+ <form id="testSearch" class="row"><input class="fill" required maxlength="96" id="movieQuery" placeholder="Titel, delar av ord eller avsnitt" aria-label="Titel"><button>Sök i flöden</button></form>
  <p class="sub">Visar samma förslag som boten. Testet skickar inget till Discord och startar inga nedladdningar.</p>
  <div id="movieResults" aria-live="polite"></div></div>
  <div class="panel pad"><h2>Anslut Discord</h2>
@@ -502,7 +502,7 @@ function discordPage(){
  $('testSearch').onsubmit=async e=>{
  e.preventDefault();let out=$('movieResults');out.textContent='Söker…'
  try{let v=await api('preview',{Value:val('movieQuery')})
- out.innerHTML=v.Hits.map((h,i)=>'<div class="row" style="border-top:1px solid #e6ebef;padding:12px 0"><span class="pill">'+(i+1)+'</span><b class="fill">'+esc(h.Title)+'</b>'+(h.Note?'<span class="pill warn">'+esc(h.Note)+'</span>':'')+'</div>').join('')||'<p>Ingen träff i RSS-indexet. Prova originaltiteln eller kontrollera flödena.</p>'
+ out.innerHTML=v.Hits.map((h,i)=>'<div class="row" style="border-top:1px solid #e6ebef;padding:12px 0"><span class="pill">'+(i+1)+'</span><b class="fill">'+esc(h.Kind||'')+' · '+esc(h.Title)+'</b>'+(h.Note?'<span class="pill warn">'+esc(h.Note)+'</span>':'')+'</div>').join('')||'<p>'+esc(v.Reason||'Ingen träff i RSS-indexet.')+'</p>'
  }catch(err){out.textContent=err.message}}
 }
 

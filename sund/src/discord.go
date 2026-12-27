@@ -133,14 +133,14 @@ func button(id, label string, style dg.ButtonStyle) dg.MessageComponent {
 func row(buttons ...dg.MessageComponent) []dg.MessageComponent {
 	return []dg.MessageComponent{dg.ActionsRow{Components: buttons}}
 }
-func suggestions(hits []MovieHit, key string) (string, []dg.MessageComponent) {
+func suggestions(hits []MovieHit, key, empty string) (string, []dg.MessageComponent) {
 	if len(hits) == 0 {
-		return "Inga matchande filmer i Sunds RSS-index. Prova en kortare titel eller originaltiteln.", nil
+		return empty, nil
 	}
-	text := "**Filmförslag** · välj en version inom 5 minuter\n"
+	text := "**RSS-förslag** · välj en version inom 5 minuter\n"
 	var buttons []dg.MessageComponent
 	for i, h := range hits {
-		text += fmt.Sprintf("\n**%d.** %s", i+1, h.Title)
+		text += fmt.Sprintf("\n**%d.** %s", i+1, h.Kind+" · "+h.Title)
 		if h.Note != "" {
 			text += " · " + h.Note
 		}
@@ -160,9 +160,13 @@ func (b *bot) message(s *dg.Session, e *dg.MessageCreate) {
 		return
 	}
 	hits := movies(m.Content)
+	empty := ""
+	if len(hits) == 0 {
+		empty = noHits()
+	}
 	mu.Unlock()
 	k := token()
-	content, buttons := suggestions(hits, k)
+	content, buttons := suggestions(hits, k, empty)
 	if b.ctx.Err() != nil {
 		return
 	}
@@ -241,7 +245,7 @@ func (b *bot) click(s *dg.Session, e *dg.InteractionCreate) {
 		}
 	}
 	if v.Action == "cancel" {
-		edit("Avbrutet. Ingen film beställdes.")
+		edit("Avbrutet. Ingen hämtning beställdes.")
 		return
 	}
 	mu.Lock()
@@ -256,8 +260,8 @@ func (b *bot) click(s *dg.Session, e *dg.InteractionCreate) {
 		return
 	}
 	if v.Action == "choose" {
-		target := "Film"
-		if d.Config.Film == "" {
+		target := x.Kind
+		if x.Kind == "Film" && d.Config.Film == "" || x.Kind == "TV" && d.Config.TV == "" {
 			target = "Gemensam mapp"
 		}
 		mu.Unlock()

@@ -281,7 +281,12 @@ func handle(w http.ResponseWriter, r *http.Request, password string, here bool) 
 	}
 	defer mu.Unlock()
 	if q.Action == "preview" {
-		json.NewEncoder(w).Encode(M{"Hits": movies(q.Value)})
+		hits := movies(q.Value)
+		reason := ""
+		if len(hits) == 0 {
+			reason = noHits()
+		}
+		json.NewEncoder(w).Encode(M{"Hits": hits, "Reason": reason})
 		return
 	}
 	revision++
@@ -550,7 +555,7 @@ func runApp(dir string, ready chan bool) {
 			serverError = e.Error()
 		}
 	}
-	logEvent("System", "Sund 0.6 startad")
+	logEvent("System", "Sund 0.7 startad")
 	if e = save(); e != nil {
 		panic(e)
 	}

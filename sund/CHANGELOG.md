@@ -1,5 +1,11 @@
 # Versionshistorik
 
+## 0.7.0 · Testversion
+
+- Discord och provsökning söker både i aktuella RSS-listor och historik från aktiva flöden.
+- Sökning med delord, stavfel, alternativa stavningar och fri ordföljd.
+- TV-träffar går till TV-mappen efter bekräftelse. Separata besked vid tomma eller felande flöden.
+
 ## 0.6.0 · Testversion
 
 - Separat hämtning av aktuell status direkt efter kommandon. Tätare kontroller medan svar väntas.

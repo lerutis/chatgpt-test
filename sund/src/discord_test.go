@@ -28,8 +28,8 @@ func TestMovieIndex(t *testing.T) {
 	if len(hits) != 3 || hits[0].ID != "3" {
 		t.Fatal(hits)
 	}
-	if len(movies("havet")) != 3 || len(movies("hav")) != 0 {
-		t.Fatal("ordgräns")
+	if len(movies("havet")) != 4 || len(movies("hav")) != 4 {
+		t.Fatal("filmer, serier och delord")
 	}
 	f.Paused = true
 	if _, ok := movieByID("3"); ok {
@@ -68,6 +68,10 @@ type botTransport func(*http.Request) (*http.Response, error)
 
 func (f botTransport) RoundTrip(r *http.Request) (*http.Response, error) { return f(r) }
 func TestDiscordEndToEnd(t *testing.T) {
+	t.Run("film", func(t *testing.T) { checkDelivery(t, "Fjorden.2026.1080p", "/film") })
+	t.Run("tv", func(t *testing.T) { checkDelivery(t, "Fjorden.S02E04.1080p", "/series") })
+}
+func checkDelivery(t *testing.T, title, folder string) {
 	t.Chdir(t.TempDir())
 	saved, previous, prevBot, prevStatus := d, offline, activeBot, discordStatus
 	defer func() {
@@ -85,7 +89,7 @@ func TestDiscordEndToEnd(t *testing.T) {
 			Arguments M
 		}
 		json.NewDecoder(r.Body).Decode(&v)
-		if v.Method != "torrent-add" || v.Arguments["download-dir"] != "/film" || v.Arguments["filename"] == nil {
+		if v.Method != "torrent-add" || v.Arguments["download-dir"] != folder || v.Arguments["filename"] == nil {
 			t.Error(v)
 		}
 		adds.Add(1)
@@ -95,7 +99,7 @@ func TestDiscordEndToEnd(t *testing.T) {
 	ctx, cancel := context.WithCancel(context.Background())
 	defer cancel()
 	b := &bot{ctx: ctx, cfg: DiscordSettings{Channel: "channel"}, tickets: map[string]*ticket{}, last: map[string]int64{}}
-	d = Data{Config: Config{Port: mock.Listener.Addr().(*net.TCPAddr).Port, Film: "/film"}, Titles: map[string]string{}, History: map[string]string{}, Feeds: []*Feed{{Name: "private", URL: "https://example.invalid/?secret=hidden", Items: []Item{demoFilm("123", "Fjorden.2026.1080p")}}}}
+	d = Data{Config: Config{Port: mock.Listener.Addr().(*net.TCPAddr).Port, Film: "/film", TV: "/series"}, Titles: map[string]string{}, History: map[string]string{}, Feeds: []*Feed{{Name: "private", URL: "https://example.invalid/?secret=hidden", Items: []Item{demoFilm("123", title)}}}}
 	activeBot = b
 	offline = ""
 	s, _ := dg.New("Bot test")
@@ -104,12 +108,12 @@ func TestDiscordEndToEnd(t *testing.T) {
 		data, _ := io.ReadAll(r.Body)
 		body := string(data)
 		bodies = append(bodies, body)
-		if strings.Contains(body, "hidden") || strings.Contains(body, "magnet:") || strings.Contains(body, "/film") {
+		if strings.Contains(body, "hidden") || strings.Contains(body, "magnet:") || strings.Contains(body, folder) {
 			t.Error("läcka", body)
 		}
 		return &http.Response{StatusCode: 200, Header: make(http.Header), Body: io.NopCloser(strings.NewReader(`{"id":"answer","channel_id":"channel"}`))}, nil
 	})}
-	msg := &dg.Message{Content: "Fjorden", ChannelID: "channel", GuildID: "server", ID: "request", Author: &dg.User{ID: "owner", Bot: true}}
+	msg := &dg.Message{Content: "Fjodren", ChannelID: "channel", GuildID: "server", ID: "request", Author: &dg.User{ID: "owner", Bot: true}}
 	b.message(s, &dg.MessageCreate{Message: msg})
 	if len(bodies) != 0 {
 		t.Fatal("bot")

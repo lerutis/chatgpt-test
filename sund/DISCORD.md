@@ -1,11 +1,11 @@
-# Filmbeställningar i Discord
+# Film och TV i Discord
 
-Sund använder en vanlig textkanal som filmkö. Alla som kan skriva i den kan beställa film. Alla som kan läsa kan se förslag, titlar och eventuella träffar i Plex. Välj en privat kanal, exempelvis **#filmönskemål**, och ge bara betrodda personer åtkomst.
+Sund använder en vanlig textkanal för beställningar. Alla som kan skriva i den kan beställa film och TV. Alla som kan läsa kan se förslag, titlar och eventuella träffar i Plex. Välj en privat kanal, exempelvis **#filmönskemål**, och ge bara betrodda personer åtkomst.
 
 ## Så fungerar det
 
-1. Skriv filmens namn i ett nytt meddelande, exempelvis **Fjorden 2026**. Det behövs inget kommando.
-2. Sund svarar med upp till fyra numrerade förslag. Välj ett nummer för att se filmen och målet. Välj **Avbryt** för att avstå.
+1. Skriv hela eller delar av titeln i ett nytt meddelande, exempelvis **Fjorden 2026**. Det behövs inget kommando.
+2. Sund svarar med upp till fyra numrerade förslag. Välj ett nummer för att se titeln och målet. Välj **Avbryt** för att avstå.
 3. Klicka på **Bekräfta hämtning**. Bara den som sökte får bekräfta, inom fem minuter. Valet kan användas en gång. Vid omstart eller ny anslutning kan du behöva söka igen.
 4. Boten uppdaterar svaret när Transmission tagit emot beställningen. Det betyder att filmen ligger i kön. Uppackning och Plex-kontroll följer serverns inställningar.
 
@@ -17,10 +17,10 @@ Sund tillåter en sökning per person var femte sekund. Direktmeddelanden, tråd
 
 - Alla aktiva flöden som hämtats utan fel ingår. Pausa ett flöde för att ta bort det ur sökningen. Ta bort flödet för att rensa dess lokala sökindex.
 - Vill du att alla hämtningar ska kräva godkännande? Lämna automatisk hämtning avstängd. Befintliga RSS-regler fungerar oberoende av Discord och kan själva starta nedladdningar.
-- Använd helst filmflöden. RSS eller Atom behöver innehålla en direktlänk till en torrentfil eller magnet. En länk som leder till en inloggningssida eller presentationssida räcker inte. Sund läser inga cookies från webbläsaren.
-- Varje kontroll läser högst 250 poster. Sund sparar upp till 2 000 aktuella och tidigare kandidater per flöde lokalt. Arkivet byggs från första hämtningen i 0.4. Sökningen omfattar bara poster som Sund har sett. Länkar kan upphöra att fungera.
-- Kända TV-avsnitt filtreras bort. Kontrollera poster med osäker typ. En bekräftad titel hanteras som film. Välj mappen under **Inställningar → Film**. Om den är tom används den gemensamma mappen. Om båda är tomma stoppas beställningen.
-- Testa via **Discord → Prova en filmsökning** innan du ansluter boten. Provsökningen skriver inget i kanalen.
+- RSS eller Atom behöver innehålla en direktlänk till en torrentfil eller magnet. En länk som leder till en inloggningssida eller presentationssida räcker inte. Sund läser inga cookies från webbläsaren.
+- Varje kontroll läser högst 250 poster. Sund sparar upp till 2 000 poster i sökhistoriken per flöde lokalt. Arkivet byggs från första hämtningen i 0.4. Sökningen omfattar bara poster som Sund har sett. Länkar kan upphöra att fungera.
+- Sund söker i synliga RSS-rader och sparad historik. TV-träffar går till TV-mappen, filmer och bekräftade osäkra träffar till filmmappen. Kontrollera typ och titel före bekräftelse. Välj mappar under **Inställningar → Servermappar**. Om den är tom används den gemensamma mappen. Om båda är tomma stoppas beställningen.
+- Testa via **Discord → Prova botens sökning** innan du ansluter boten. Provsökningen skriver inget i kanalen.
 
 ## Skapa boten en gång
 
@@ -35,7 +35,7 @@ Bot-token lagras i Sunds DPAPI-skyddade inställningar på Windows. Anslutningen
 
 ## Om något saknas
 
-**Inga träffar** – Kontrollera den senaste RSS-hämtningen och prova originaltitel eller färre ord. Varje sökord ska finnas som helt ord. Sorteringen prioriterar matchande titel, tydliga filmnamn och upplösning.
+**Inga träffar** – Kontrollera den senaste RSS-hämtningen och prova originaltitel eller färre ord. Prova delar av ord, valfri ordföljd eller en kortare sökfras. Mindre stavfel tolereras. 4K, UHD och 2160p hanteras som samma sökord. Utelämna årtal och avsnitt om du är osäker. Sorteringen prioriterar matchande titel, tydliga filmnamn och upplösning.
 
 **Dubblett** – Om Sund redan känner till filmen stoppas en ny beställning. En identifierad uppgradering till högre upplösning kan godkännas. Den tidigare filen behålls. Vid osäker träff kan du granska manuellt i Sund. Om Plex-synken är aktiverad behöver den fungera innan en beställning kan genomföras.
 

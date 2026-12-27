@@ -14,8 +14,8 @@ type DiscordSettings struct {
 	Channel, Token string
 }
 type MovieHit struct {
-	ID, Title, Note string
-	Score           int `json:"-"`
+	ID, Title, Note, Kind string
+	Score                 int `json:"-"`
 }
 
 var forbiddenTitle = regexp.MustCompile("(?i)(://|www[.]|magnet:|passkey|rsskey|authkey|apikey|token=|[a-z0-9]{28,}|[?&][a-z]+=[^ ]+)")
@@ -53,7 +53,7 @@ func indexFeed(f *Feed, items []Item) {
 			if len(next) >= 2000 {
 				break
 			}
-			if seen[x.ID] || x.Kind == "TV" || caption(x.Title) == "" {
+			if seen[x.ID] || x.ID == "" || caption(x.Title) == "" {
 				continue
 			}
 			next = append(next, x)
@@ -66,15 +66,26 @@ func movieLists(f *Feed) []Item {
 	if f.Paused || f.Error != "" {
 		return nil
 	}
-	if len(f.Index) > 0 {
-		return f.Index
+	// Visible rows may include older pending entries absent from the archive.
+	seen := make(map[string]bool, len(f.Index))
+	rows := make([]Item, 0, len(f.Index)+len(f.Items))
+	for source, list := range [][]Item{f.Items, f.Index} {
+		for _, x := range list {
+			if x.ID == "" || seen[x.ID] {
+				continue
+			}
+			seen[x.ID] = true
+			if source == 1 || caption(x.Title) != "" {
+				rows = append(rows, x)
+			}
+		}
 	}
-	return f.Items
+	return rows
 }
 func movieByID(id string) (Item, bool) {
 	for _, f := range d.Feeds {
 		for _, x := range movieLists(f) {
-			if x.ID == id && x.Kind != "TV" && caption(x.Title) != "" {
+			if x.ID == id && caption(x.Title) != "" {
 				return x, true
 			}
 		}
@@ -105,42 +116,29 @@ func movies(query string) []MovieHit {
 	if !validQuery(query) {
 		return hits
 	}
-	q := searchTerms(query)
+	q := wordsOf(query)
 	known := knownTitles()
 	seen := map[string]bool{}
 	for _, f := range d.Feeds {
 		for _, x := range movieLists(f) {
-			if seen[x.ID] || x.Kind == "TV" || x.ID == "" {
+			if seen[x.ID] {
 				continue
 			}
 			seen[x.ID] = true
-			t := " " + searchTerms(x.Title) + " "
-			ok := true
-			for _, w := range strings.Fields(q) {
-				if !strings.Contains(t, " "+w+" ") {
-					ok = false
-					break
-				}
-			}
-			if !ok {
+			rank := relevance(q, x.Title)
+			if rank == 0 {
 				continue
 			}
 			name := caption(x.Title)
 			if name == "" {
 				continue
 			}
-			score := quality(x.Title)
-			if strings.HasPrefix(t, " "+q+" ") {
-				score += 20000
-			}
-			if x.Kind == "Film" {
-				score += 10000
-			}
+			score := rank*10000 + quality(x.Title)
 			note := movieNote(x, known)
 			if note == "Redan tillagd" || note == "Finns i Plex" || note == "Möjlig dubblett" {
 				score -= 50000
 			}
-			hits = append(hits, MovieHit{x.ID, name, note, score})
+			hits = append(hits, MovieHit{ID: x.ID, Title: name, Note: note, Kind: x.Kind, Score: score})
 		}
 	}
 	sort.SliceStable(hits, func(i, j int) bool { return hits[i].Score > hits[j].Score })
@@ -166,7 +164,7 @@ func checkBot(c DiscordSettings) error {
 }
 func allowedMovie(hit MovieHit) (Item, string) {
 	x, ok := movieByID(hit.ID)
-	if !ok || caption(x.Title) != hit.Title {
+	if !ok || caption(x.Title) != hit.Title || x.Kind != hit.Kind {
 		return x, "Träffen har ändrats eller flödet är inte aktivt. Sök igen."
 	}
 	if offline != "" {
@@ -182,9 +180,11 @@ func allowedMovie(hit MovieHit) (Item, string) {
 	if note != hit.Note {
 		return x, "Biblioteket har ändrats. Sök igen."
 	}
-	if _, err := destination("Film"); err != nil {
-		return x, "Kontrollera filmmappen i Sund först."
+	if x.Kind != "TV" {
+		x.Kind = "Film"
 	}
-	x.Kind = "Film"
+	if _, err := destination(x.Kind); err != nil {
+		return x, "Kontrollera målmappen för " + x.Kind + " i Sund först."
+	}
 	return x, ""
 }
