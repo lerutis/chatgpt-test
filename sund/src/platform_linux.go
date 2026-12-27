@@ -13,3 +13,6 @@ func protect(b []byte, encrypt bool) ([]byte, error) { return b, nil }
 func serviceStart()                                  { panic("Windows krävs") }
 func reportOpenError(err error)                      { println(err.Error()) }
 func registerOpen(remove bool) error                 { return errBad }
+
+func startSiteDesktop(string) {}
+func siteDesktop(bool)        {}

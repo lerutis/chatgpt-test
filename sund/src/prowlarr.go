@@ -224,6 +224,7 @@ func lookup(ctx context.Context, q string, ids []int, rss bool, limit int, kind 
 	}
 	mu.Lock()
 	cfg, rev := d.Catalog, catalogVersion
+	cfg.Sources = activeSources()
 	mu.Unlock()
 	ctx, cancel := context.WithTimeout(ctx, 18*time.Second)
 	defer cancel()
@@ -242,7 +243,11 @@ func lookup(ctx context.Context, q string, ids []int, rss bool, limit int, kind 
 				ch <- sourceResult{status: s.Name + " · tidsgräns"}
 				return
 			}
-			ch <- searchOne(ctx, cfg.Key, s, q)
+			if s.ID < 0 {
+				ch <- nativeSearch(ctx, s, q)
+			} else {
+				ch <- searchOne(ctx, cfg.Key, s, q)
+			}
 		}()
 	}
 	var all []found

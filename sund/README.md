@@ -2,9 +2,13 @@
 
 Svensk Windows-klient för Transmission 4.x med RSS, automatisk uppackning och valfri Plex-koppling. Samma program styr en lokal dator eller en fjärrserver.
 
-**[Hämta Sund för Windows x64](https://github.com/lerutis/chatgpt-test/raw/refs/heads/main/sund/downloads/Sund-0.8-Windows-x64.zip)** · [Installationsguide](LAS-MIG.txt) · [Versionshistorik](CHANGELOG.md)
+**[Hämta Sund för Windows x64](https://github.com/lerutis/chatgpt-test/raw/refs/heads/main/sund/downloads/Sund-0.9-Windows-x64.zip)** · [Installationsguide](LAS-MIG.txt) · [Versionshistorik](CHANGELOG.md)
 
-## Nytt i 0.8 · Sök på sajterna via Prowlarr
+## Nytt i 0.9 · Inbyggda sajter
+
+Öppna **Sajter** på serverns Windows-skrivbord, logga in på en sajt och välj **Kontrollera och aktivera**. Sund använder separata WebView2-profiler. De aktiverade sajterna används i Sök och Discord utan krav på Prowlarr. Se [guiden och begränsningarna](DISCORD.md) för tjänsteläge. Inloggning och sökning med riktiga konton behöver verifieras.
+
+## 0.8 · Sök på sajterna via Prowlarr
 
 Välj **Sök** och följ [installationsguiden](DISCORD.md). Sund söker parallellt i valda torrentkällor och RSS, lokalt eller på distans. Filtrera på typ, upplösning, storlek och Freeleech. Kontrollera källa, mål och eventuell Plex-träff före hämtning.
 

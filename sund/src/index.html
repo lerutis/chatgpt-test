@@ -29,8 +29,9 @@ body.dragging #fileDrop{display:flex}
 .sources label,#sorting label{margin:3px 4px 12px 0}
 #sorting select{width:auto;flex:1;min-width:120px}
 #results{margin-top:18px}#results b{overflow-wrap:anywhere}
+#siteList .row{gap:12px;padding:22px 18px}#siteList .fill{min-width:195px}#siteList small{display:block;margin-top:6px;color:#42596b}#siteList button{font-size:13px}#setup summary{font-weight:400;font-size:12px;color:#567180}aside{overflow:auto}
 </style>
-<aside><b class="brand"><svg viewBox="0 0 28 28" style="stroke:#102839;stroke-width:3"><path d="M4 12 Q9 5 14 11 T24 10 M4 19 Q9 12 14 18 T24 17"/></svg>Sund</b><div class="cap">Bibliotek</div><div id="nav" style="display:contents"></div><div class="fill"></div><button id="session" onclick="sessionDialog()"></button><small style="padding:6px 12px">Sund 0.8 · Transmission</small></aside>
+<aside><b class="brand"><svg viewBox="0 0 28 28" style="stroke:#102839;stroke-width:3"><path d="M4 12 Q9 5 14 11 T24 10 M4 19 Q9 12 14 18 T24 17"/></svg>Sund</b><div class="cap">Bibliotek</div><div id="nav" style="display:contents"></div><div class="fill"></div><button id="session" onclick="sessionDialog()"></button><small style="padding:6px 12px">Sund 0.9 · Transmission</small></aside>
 <div id="fileDrop"><b>Släpp för att lägga till</b><small>Välj mapp och bekräfta i nästa steg</small></div><main><header><h1 id="heading"></h1><div id="actions" class="row"></div></header><div class="warn" id="notice" onclick="if(s)go(3);else sessionDialog()"></div><div id="tools" class="bar"></div><div id="content"></div></main><dialog id="modal"></dialog><div id="toast" hidden></div>
 <script>
 if(location.hash.length===44){sessionStorage.setItem('sundKey',location.hash.slice(1));history.replaceState(null,'','/')}
@@ -38,7 +39,8 @@ window.sundKey=sessionStorage.getItem('sundKey')||''
 const $=id=>document.getElementById(id),esc=v=>String(v??'').replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';')
 const paths=['M4 7h15l-4-4M20 17H5l4 4','M4 4a16 16 0 0 1 16 16M4 11a9 9 0 0 1 9 9M5 19h1v1H5z','M3 7l9-4 9 4v10l-9 4-9-4zM3 7l9 5 9-5M12 12v9','M4 6h6m4 0h6M4 18h10m4 0h2M10 3v6m6 6v6','M3 4h18v13H3zM8 21h8M12 17v4','M4 3h16v13H9l-5 5zM8 8h8M8 12h5']
 paths.push('M17 10a7 7 0 1 1-14 0 7 7 0 1 1 14 0M15 15l6 6')
-const icon=i=>'<svg viewBox="0 0 24 24"><path d="'+paths[i]+'"/></svg>',titles=['Överföringar','RSS-flöden','Uppackning & Plex','Inställningar','Aktivitetslogg','Discord','Sök']
+paths.push('M22 12a10 10 0 1 1-20 0 10 10 0 1 1 20 0M2 12h20M12 2Q4 12 12 22Q20 12 12 2')
+const icon=i=>'<svg viewBox="0 0 24 24"><path d="'+paths[i]+'"/></svg>',titles=['Överföringar','RSS-flöden','Uppackning & Plex','Inställningar','Aktivitetslogg','Discord','Sök','Sajter']
 let loading=false,tab=0,s,selected=new Set(),routes={},filter='',search='',peer={},timer,seq=0
 function toast(t){clearTimeout(timer);$('toast').hidden=false;$('toast').textContent=t;timer=setTimeout(()=>$('toast').hidden=true,5500)}
 async function api(Action,data={},target=peer){let r=await fetch('/api',{method:'POST',headers:{'X-Sund':'__KEY__'},body:JSON.stringify({Action,...data,...target})});if(!r.ok)throw Error(await r.text());return r.json()}
@@ -207,7 +209,7 @@ function go(i,keep=false){
  if(!s)return;if(i===0&&tab!==0)latest=null;if(!keep){selected.clear();routes={};filter=search=''}tab=i;nextLive()
  $('nav').innerHTML=titles.map((t,j)=>'<button class="'+(i==j?'active':'')+'" onclick="go('+j+')">'+icon(j)+t+'</button>').join('')
  reviewBadge();$('heading').textContent=titles[i];$('actions').innerHTML=['<button class="primary" onclick="addDialog()">＋ Lägg till</button>','<button onclick="run(\'refresh\',{},\'Uppdaterar flöden…\')">Uppdatera</button><button class="primary" onclick="feedDialog()">＋ Nytt flöde</button>','','','',''][i]
- if(i==6)return searchPage();if(i==5)return discordPage();if(i==4)return eventLog()
+ if(i==7)return sitePage();if(i==6)return searchPage();if(i==5)return discordPage();if(i==4)return eventLog()
  let opts=i==0?[['active','Laddar ned'],['seed','Delar'],['pause','Pausade']]:i==1?[['review','För godkännande'],...s.Feeds.map(f=>[f.ID,f.Name])]:[['warn','Att granska'],['done','Uppackade']]
  $('tools').innerHTML=i==3?'':'<div class="row"><select onchange="filter=this.value;selected.clear();draw()"><option value="">Alla '+['överföringar','flöden','jobb'][i]+'</option>'+opts.map(([id,n])=>'<option value="'+esc(id)+'" '+(id===filter?'selected':'')+'>'+esc(n)+'</option>').join('')+'</select><input id="search" placeholder="Sök efter namn…" value="'+esc(search)+'" oninput="search=this.value;draw()"></div><div class="row" id="batch"></div>'
  draw()
@@ -266,7 +268,7 @@ function moveDialog(){
 }
 function draw(){
  if(!s)return
- if(tab==6)return;if(tab==5)return discordInfo();if(tab==4)return renderLog();if(tab==3)return settings()
+ if(tab==7)return siteStatus();if(tab==6)return;if(tab==5)return discordInfo();if(tab==4)return renderLog();if(tab==3)return settings()
  batch();let rows='',top='',ts=s.Torrents||[]
  if(!tab){
  let sum=k=>bytes(ts.reduce((a,t)=>a+t[k],0))+'/s'
@@ -469,18 +471,66 @@ function diskPanel(){
  return '<div class="panel pad"><h2>Diskutrymme</h2>'+box('disk','Kontrollera ledigt utrymme före start',s.Config.CheckDisk)+field('reserve','Lämna minst så här många GiB lediga',s.Config.Reserve,'number')+'<small>Vid automatisk uppackning beräknas en extra kopia av arkivets storlek. Magnetlänkar kontrolleras även när metadata finns.</small><div class="grid">'+Object.entries(s.Volumes||{}).map(([k,v])=>'<div style="margin-top:12px"><b>'+k+' · '+esc(v.Error||bytes(v.Free)+' ledigt')+'</b><div class="path">'+esc(v.Path)+'</div></div>').join('')+'</div></div>'
 }
 
+function sitePage(){
+ $('tools').innerHTML=''
+ $('actions').innerHTML='<button class="primary" onclick="go(6)">Sök</button>'
+ if(!s.Sites){$('content').innerHTML=empty('Uppdatera servern','Sajter kräver Sund 0.9 på servern.');return}
+ $('content').innerHTML=`<div class="panel pad"><h2>Inloggningar på ${esc(s.Host)}</h2>
+ <p>${s.Here?'Öppna en sajt, logga in och stäng inloggningsfönstret. Välj sedan <b>Kontrollera och aktivera</b>.':'Öppna Sund på serverns Windows-skrivbord för att logga in. Härifrån kan du kontrollera, aktivera och söka.'}</p>
+ <small>Aktiva sajter används i Sök och Discord. Varje sajt har en egen webbläsarprofil i Sund. Status gäller senaste kontrollen eller sökningen.</small></div>
+ <div class="panel" id="siteList">${s.Sites.map(x=>`
+ <div class="row" data-site="${x.ID}">
+ <div class="fill"><b>${esc(x.Name)}</b><div class="path">${esc(x.Origin)}</div><small class="siteStatus"></small></div>
+ <span class="pill"></span>
+ ${s.Here?'<button data-cmd="login">Öppna sajt</button>':''}
+ <button data-cmd="test"></button><button data-cmd="disable">Inaktivera</button>
+ </div>`).join('')}</div>
+ <p class="sub">När fönstret stängs fortsätter sessionen i bakgrunden. Inaktivering stoppar sökningar. För att logga ut, öppna sajten och logga ut där.</p>
+ ${s.Service?'<p class="warn">Tjänsten behöver en inloggad Windows-användare för inbyggda sajter. Öppna Sund.exe på servern efter omstart. RSS fungerar fristående.</p>':''}
+ <small>Testversion · Sajtens egna regler gäller. Använd bara källor som tillåter automatiserad sökning.</small>`
+ for(const row of $('siteList').children){
+  const ID=row.dataset.site,owner=peer
+  for(const b of row.querySelectorAll('button'))b.onclick=async()=>{
+   const action=b.dataset.cmd,el=row.querySelector('.siteStatus')
+   row.busy=true
+   for(const c of row.querySelectorAll('button'))c.disabled=true
+   el.textContent=action==='login'?'Öppnar…':action==='test'?'Kontrollerar…':'Sparar…'
+   try{
+    if(action!=='disable')await api('site',{ID,Kind:action},owner)
+    if(action==='disable'||action==='test'&&!s.Sites?.find(x=>x.ID==ID)?.Enabled)
+      await api('site',{ID,Kind:'enable',Enable:action==='test'},owner)
+    if(peer===owner)await load()
+   }catch(e){if(peer===owner){toast(e.message);await load()}}
+   finally{row.busy=false;for(const c of row.querySelectorAll('button'))c.disabled=false;if(tab===7)siteStatus()}
+  }
+ }
+ siteStatus()
+}
+function siteStatus(){
+ for(const row of $('siteList')?.children||[]){
+  const x=s.Sites?.find(x=>x.ID==row.dataset.site)
+  if(!x||row.busy)continue
+  const badge=row.querySelector('.pill')
+  badge.textContent=x.Enabled?'Aktiv':'Inaktiv';badge.className='pill '+(x.Enabled?'':'muted')
+  row.querySelector('.siteStatus').textContent=x.State
+  row.querySelector('[data-cmd=test]').textContent=x.Enabled?'Kontrollera':'Kontrollera och aktivera'
+  row.querySelector('[data-cmd=disable]').hidden=!x.Enabled
+ }
+}
+
 function searchPage(){
  $('tools').innerHTML=''
- $('actions').innerHTML='<button onclick="go(6)">Ny sökning</button>'
+ $('actions').innerHTML='<button onclick="go(7)">Hantera sajter</button>'
  const cfg=s.Catalog
- if(!cfg){$('content').innerHTML=empty('Uppdatera servern','Sök kräver Sund 0.8 på båda datorerna.');return}
+ if(!cfg){$('content').innerHTML=empty('Uppdatera servern','Sök kräver Sund 0.9 på båda datorerna.');return}
  const src=cfg.Sources||[]
  const owner=peer
  $('content').innerHTML=`
  <div class="panel pad">
  <form id="lookupForm"><div class="row"><input id="terms" class="fill" required maxlength="96" placeholder="Sök efter film, serie eller avsnitt…" aria-label="Titel"><button class="primary" id="findTitle">Sök</button></div>
  <div class="row sources">${box('useRSS','RSS',true)}${src.map(x=>box('src'+x.ID,esc(x.Name),true)).join('')}</div></form>
- <details id="setup" ${cfg.Enabled?'':'open'}><summary>⚙ Prowlarr · ${cfg.Enabled?src.length+' valda källor':'Anslut för direktsökning'}</summary>
+ ${!src.length?'<p>Vill du söka även utanför RSS? <button class="link" onclick="go(7)">Anslut en sajt</button></p>':''}
+ <details id="setup"><summary>${cfg.Enabled?'Prowlarr · '+src.filter(x=>x.ID>0).length+' valda källor':'Avancerat · extern söktjänst (valfritt)'}</summary>
  <ol><li>Installera <a href="https://prowlarr.com/#download" target="_blank" rel="noreferrer">Prowlarr för Windows</a> som tjänst på <b>${esc(s.Host)}</b>.</li>
  <li>Öppna ${s.Here?'<a href="http://127.0.0.1:9696" target="_blank" rel="noreferrer">Prowlarr</a>':'Prowlarr på servern (http://127.0.0.1:9696)'}. Lägg till sajterna under <b>Indexers → Add Indexer</b>. Välj <b>Test</b> och <b>Save</b> för varje sajt.</li>
  <li>Hämta <b>Settings → General → Security → API Key</b>. Sajtens inloggning stannar i Prowlarr.</li></ol>
@@ -555,7 +605,7 @@ function discordInfo(){
  let bot=s.Discord
  $('discordStatus').textContent=bot.Status
  $('discordStatus').className='pill '+(!bot.Enabled?'muted':bot.Status==='Ansluten'?'':'warn')
- $('catalog').textContent=bot.Sources+' aktiva flöden · '+bot.Count.toLocaleString('sv-SE')+' RSS-poster · '+(s.Catalog?.Sources?.length||0)+' Prowlarr-källor'
+ $('catalog').textContent=bot.Sources+' aktiva flöden · '+bot.Count.toLocaleString('sv-SE')+' RSS-poster · '+(s.Catalog?.Sources?.length||0)+' sökkällor'
 }
 function discordPage(){
  $('tools').innerHTML=''

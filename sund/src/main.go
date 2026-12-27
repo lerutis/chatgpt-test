@@ -149,6 +149,10 @@ func handle(w http.ResponseWriter, r *http.Request, password string, here bool) 
 		http.Error(w, "Host", 403)
 		return
 	}
+	if here && r.URL.Path == "/sites" {
+		siteSocket(w, r, password)
+		return
+	}
 	if here && r.URL.Path == "/open" {
 		receive(w, r)
 		return
@@ -213,6 +217,10 @@ func handle(w http.ResponseWriter, r *http.Request, password string, here bool) 
 		return
 	}
 	switch q.Action {
+	case "site":
+		mu.Unlock()
+		handleSite(w, r, q, here)
+		return
 	case "lookup", "preview", "order", "probe", "catalog":
 		catalogRequest(w, r, q)
 		return
@@ -273,7 +281,8 @@ func handle(w http.ResponseWriter, r *http.Request, password string, here bool) 
 		}
 		payload := M{"Live": true, "DefaultDir": defaultDir, "IncompleteDir": incompleteDir, "Discord": M{"Enabled": d.Discord.Enabled, "Channel": d.Discord.Channel, "HasToken": d.Discord.Token != "", "Status": discordStatus, "Count": total, "Sources": active}, "Events": d.Events, "Volumes": disks(), "Service": asService, "Plex": plex, "Limited": d.Previous != nil, "LimitError": speedError, "Host": host, "Config": c, "Feeds": feeds, "Jobs": d.Jobs, "Torrents": torrents, "Error": offline, "Seven": seven() != "", "Here": here, "Remote": d.Remote}
 		{
-			payload["Catalog"] = M{"Enabled": d.Catalog.Key != "", "Sources": d.Catalog.Sources}
+			payload["Catalog"] = M{"Enabled": d.Catalog.Key != "", "Sources": activeSources()}
+			payload["Sites"] = siteState()
 			payload["Pair"] = pairing
 			payload["ServerError"] = serverError
 		}
@@ -553,7 +562,7 @@ func runApp(dir string, ready chan bool) {
 			serverError = e.Error()
 		}
 	}
-	logEvent("System", "Sund 0.8 startad")
+	logEvent("System", "Sund 0.9 startad")
 	if e = save(); e != nil {
 		panic(e)
 	}
@@ -591,6 +600,7 @@ func runApp(dir string, ready chan bool) {
 	}()
 	fmt.Println("Sund · http://127.0.0.1:9284/   Låt detta fönster vara öppet.")
 	if runtime.GOOS == "windows" && !asService {
+		startSiteDesktop(key)
 		go launch()
 	}
 	http.Serve(l, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) { handle(w, r, key, true) }))
@@ -599,6 +609,7 @@ func launch() {
 	url := "http://127.0.0.1:9284/"
 	if b, e := os.ReadFile(filepath.Join(os.Getenv("ProgramData"), "SundService", "access.key")); e == nil && len(b) == 43 {
 		url += "#" + string(b)
+		startSiteDesktop(string(b))
 	}
 	for _, k := range []string{"ProgramFiles(x86)", "ProgramFiles", "LOCALAPPDATA"} {
 		p := filepath.Join(os.Getenv(k), "Microsoft", "Edge", "Application", "msedge.exe")

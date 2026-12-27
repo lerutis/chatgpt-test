@@ -1,5 +1,11 @@
 # Versionshistorik
 
+## 0.9.0 · Testversion
+
+- Sajter med separata WebView2-inloggningar för Superbits, TorrentLeech och TorrentDay.
+- Valda sajter i Sök och Discord. Prowlarr är valfritt.
+- Lokalt inloggningsfönster på servern, även för användare som kör Sund som tjänst.
+
 ## 0.8.0 · Testversion
 
 - Ny sökflik med valbara RSS- och Prowlarr-källor, filter, sortering och målkontroll.

@@ -60,6 +60,7 @@ type Job struct {
 	Issues            []string
 }
 type Data struct {
+	Sites                     map[int]bool
 	Catalog                   CatalogConfig
 	Discord                   DiscordSettings
 	Events                    []Event
@@ -369,7 +370,8 @@ func queue(x Item)                      { enqueue(x, nil) }
 func enqueue(x Item, result chan error) { enqueueTarget(x, result, "") }
 func enqueueTarget(x Item, result chan error, expected string) {
 	key, version := d.Catalog.Key, catalogVersion
-	direct := strings.HasPrefix(x.ID, "p-")
+	native := strings.HasPrefix(x.ID, "site-")
+	direct := native || strings.HasPrefix(x.ID, "p-")
 	if adding[x.ID] || d.History[x.ID] == "Tillagd" {
 		if result != nil {
 			result <- errBad
@@ -384,7 +386,11 @@ func enqueueTarget(x Item, result chan error, expected string) {
 		a := M{}
 		if direct {
 			var encoded string
-			encoded, e = grabLocal(key, x.Link)
+			if native {
+				encoded, e = nativeGrab(x.Link)
+			} else {
+				encoded, e = grabLocal(key, x.Link)
+			}
 			a["metainfo"] = encoded
 		} else if strings.HasPrefix(x.Link, "magnet:?") {
 			a["filename"] = x.Link

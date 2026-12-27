@@ -11,7 +11,19 @@ Sund använder en vanlig textkanal för beställningar. Alla som kan skriva i de
 
 Sund tillåter en sökning per person var femte sekund. Direktmeddelanden, trådar, svar på andra meddelanden, länkar, andra botar och webhooks ignoreras. Bara kommandon med ett sökord skickas till sökfunktionen.
 
-## Sök direkt med Prowlarr
+## Inbyggda sajter i Sund 0.9 · testversion
+
+1. Öppna Sund.exe på serverns Windows-skrivbord. Välj **Sajter → Öppna sajt** vid Superbits, TorrentLeech eller TorrentDay. Kontrollera domänen i fönstret. Använd bara källor som tillåter automatiserad sökning och material du har rätt att hämta.
+2. Logga in direkt hos sajten och slutför eventuell tvåfaktorsinloggning. Stäng fönstret med X efter inloggningen. Fönstret döljs och sessionen finns kvar. Sunds separata WebView2-profiler ligger i %LOCALAPPDATA%\Sund\Sites. Sund läser inga lösenord eller cookies ur din vanliga webbläsare.
+3. Välj **Kontrollera och aktivera**. Sund testar en sökning efter ordet film. Ett läsbart svar från sökfunktionen ger status Ansluten. Sök sedan efter en titel under **Sök**. Aktiverade källor används även för Discord. För att undvika dubbla frågor kan du koppla bort en tidigare Prowlarr-konfiguration via Sök → Prowlarr.
+4. Via fjärrstyrning kan du kontrollera, aktivera, avaktivera och söka. Själva inloggningen kräver åtkomst till serverns Windows-skrivbord. Kör du Sund som tjänst behöver du starta Sund.exe i din egen Windows-session på servern efter omstart. Om du loggar ut från Windows försvinner den interaktiva delen. RSS och tjänsten kan fortsätta köras.
+5. Inaktivera en sajt för att stoppa nya sökningar. För att avsluta sessionen, välj Öppna sajt och logga ut via sajtens egen meny. Profilen sparas. Om du vill rensa den helt kan du avsluta Sund inklusive eventuell tjänst och ta bort just den sajtens profilmapp.
+
+Inbyggda sajter kräver Microsoft Edge WebView2 Runtime. Inga extra serverportar används. Vid fel efter byte av version, starta om Sund på servern. Testa först en sajt. Källornas egna svar, sökregler och begränsningar gäller. Sajterna kan ändra sina gränssnitt, kräva ny inloggning eller hindra inbyggda webbläsare. Vid sådana problem fungerar RSS separat. Statusen uppdateras vid kontroll och sökning. Vänta fem sekunder mellan sökningar hos TorrentLeech.
+
+Stödet bygger på publikt beskrivna sökformat för [Superbits](https://github.com/Prowlarr/Indexers/blob/master/definitions/v11/superbits.yml), [TorrentLeech](https://github.com/Prowlarr/Indexers/blob/master/definitions/v11/torrentleech.yml) och [TorrentDay](https://github.com/Prowlarr/Prowlarr/blob/develop/src/NzbDrone.Core/Indexers/Definitions/TorrentDay.cs). Testat med simulerade söksvar. Privata konton har inte testats.
+
+## Valfritt alternativ · Prowlarr
 
 1. Installera [Prowlarr för Windows](https://wiki.servarr.com/prowlarr/installation/windows) på samma dator som Sund-servern. Välj Windows Service för drift utan inloggad användare. Använd port 9696, tom URL Base och lokal HTTP. Skydda Prowlarr med inloggning och begränsa åtkomst till servern.
 2. Öppna [Prowlarr på servern](http://127.0.0.1:9696). Under **Indexers → Add Indexer** väljer du en sajt i taget. Använd bara källor som tillåter användningen och material som du har rätt att hämta.

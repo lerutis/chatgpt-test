@@ -37,7 +37,7 @@ def reg_value(path, name=""):
 
 with tempfile.TemporaryDirectory() as tmp:
     root = Path(tmp) / "Sund test"
-    with zipfile.ZipFile("dist/Sund-0.8-Windows-x64.zip") as archive:
+    with zipfile.ZipFile("dist/Sund-0.9-Windows-x64.zip") as archive:
         archive.extractall(root)
     exe = root / "Sund.exe"
     sample = root / "Blå fågel 2026.torrent"
@@ -60,3 +60,8 @@ with tempfile.TemporaryDirectory() as tmp:
         finally:
             subprocess.run([exe, "--remove-open"], env=env, check=True, timeout=20)
             server.shutdown()
+
+# Exercise a real WebView2 controller and the browser-to-Sund message channel.
+# This uses an empty in-memory document. No live tracker or account is used.
+    subprocess.run([exe, "--site-smoke"], env=env, check=True, timeout=55)
+    print("WebView2 process, window and message passed")

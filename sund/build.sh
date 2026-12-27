@@ -14,7 +14,7 @@ mkdir -p dist "$stage/src"
 )
 cp src/*.go src/index.html src/go.mod src/go.sum "$stage/src/"
 cp ./*.ps1 ./*.cmd LAS-MIG.txt DISCORD.md LICENSE-*.txt "$stage/"
-out="$PWD/dist/Sund-0.8-Windows-x64.zip"
+out="$PWD/dist/Sund-0.9-Windows-x64.zip"
 (
  cd "$stage"
  sha256sum Sund.exe *.ps1 *.cmd > SHA256.txt
@@ -22,4 +22,4 @@ out="$PWD/dist/Sund-0.8-Windows-x64.zip"
 )
 mv "$stage.zip" "$out"
 unzip -tq "$out"
-(cd dist && sha256sum Sund-0.8-Windows-x64.zip > SHA256SUMS.txt)
+(cd dist && sha256sum Sund-0.9-Windows-x64.zip > SHA256SUMS.txt)

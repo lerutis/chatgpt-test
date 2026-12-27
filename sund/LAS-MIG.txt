@@ -1,9 +1,18 @@
-SUND 0.8 · WINDOWS x64 · TESTVERSION
+SUND 0.9 · WINDOWS x64 · TESTVERSION
 ====================================
 
 Sund är en fristående klient för Transmission 4.x med svensk vy.
 Samma Sund.exe används på servern och på den dator som fjärrstyr.
 Transmission och 7-Zip ingår inte. Programmet är osignerat.
+
+Inbyggda sajter i 0.9
+Uppdatera både serverprogram och klient. Öppna Sund.exe i din egen
+Windows-session på servern. Välj Sajter → Öppna sajt. Logga in på
+sajten och stäng fönstret med X. Välj Kontrollera och aktivera.
+Testa i Sök innan du provar Discord. Prowlarr behövs inte.
+Microsoft Edge WebView2 Runtime och en inloggad Windows-session
+behövs för inbyggda sajter. Starta Sund.exe på serverns skrivbord
+efter omstart även när du använder tjänsten. Se DISCORD.md.
 
 Prowlarr och Discord i 0.8
 Uppdatera både serverprogram och klient. Installera valfritt Prowlarr
@@ -66,7 +75,7 @@ Prova sökningen utan token på fliken Discord. Anslut boten först
 efter att du valt en privat textkanal med betrodda deltagare.
 Testad med simulerade Discord- och Transmission-anrop. Verifiera
 åtkomst till dina egna RSS-källor och din kanal före användning.
-Vid uppgradering från 0.3–0.7, avsluta Sund, spara en säkerhetskopia av
+Vid uppgradering från 0.3–0.8, avsluta Sund, spara en säkerhetskopia av
 state.bin och starta nya Sund.exe i samma Windows-konto. För tjänst,
 stoppa tjänsten Sund, ersätt Sund.exe i %ProgramFiles%\Sund som
 administratör och starta tjänsten igen. Behåll datamappen.

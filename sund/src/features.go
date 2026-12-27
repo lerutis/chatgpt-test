@@ -119,6 +119,10 @@ func readData() error {
 var asService bool
 
 func main() {
+	if len(os.Args) == 2 && (os.Args[1] == "--site-desktop" || os.Args[1] == "--site-smoke") {
+		siteDesktop(os.Args[1] == "--site-smoke")
+		return
+	}
 	if len(os.Args) == 2 && (os.Args[1] == "--register-open" || os.Args[1] == "--remove-open") {
 		if e := registerOpen(os.Args[1] == "--remove-open"); e != nil {
 			reportOpenError(e)
