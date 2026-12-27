@@ -1,5 +1,12 @@
 # Versionshistorik
 
+## 0.6.0 · Testversion
+
+- Separat hämtning av aktuell status direkt efter kommandon. Tätare kontroller medan svar väntas.
+- Flytt visar begärt mål och bekräftar sökvägen först när Transmission rapporterat den.
+- Beständiga rader, markeringar och utfällda filuppgifter under uppdatering.
+- Återanvändning av TLS-anslutningar vid fjärrstyrning. Bakgrundshämtning av filuppgifter släpper låset för kommandon.
+
 ## 0.5.0 · Testversion
 
 - Dra och släpp, Windows Öppna med och överlämning till redan startad klient.

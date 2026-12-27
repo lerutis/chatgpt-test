@@ -1,11 +1,18 @@
-SUND 0.5 · WINDOWS x64 · TESTVERSION
+SUND 0.6 · WINDOWS x64 · TESTVERSION
 ====================================
 
 Sund är en fristående klient för Transmission 4.x med svensk vy.
 Samma Sund.exe används på servern och på den dator som fjärrstyr.
 Transmission och 7-Zip ingår inte. Programmet är osignerat.
 
-Öppna torrentfiler i 0.5
+Snabbstatus i 0.6
+Uppdatera både server och klient och öppna fönstret på nytt.
+Startar, Pausar och Flyttar visar vad Sund väntar på. Vid flytt
+visar pilen målet. Sökvägen ovanför är den som Transmission
+rapporterar. En ny sökväg bekräftar inte filernas integritet.
+Du kan låta fillistan vara öppen medan status uppdateras.
+
+Öppna torrentfiler
 Uppdatera både serverprogram och klient. Dra en eller flera .torrent-
 filer till Sund. Bekräfta mål och mapp för varje fil. Max 12 MiB per fil.
 Alternativt väljer du Öppna med i Utforskaren och pekar på Sund.exe.
@@ -44,7 +51,7 @@ Prova sökningen utan token på fliken Discord. Anslut boten först
 efter att du valt en privat textkanal med betrodda deltagare.
 Testad med simulerade Discord- och Transmission-anrop. Verifiera
 åtkomst till dina egna RSS-källor och din kanal före användning.
-Vid uppgradering från 0.3 eller 0.4, avsluta Sund, spara en säkerhetskopia av
+Vid uppgradering från 0.3–0.5, avsluta Sund, spara en säkerhetskopia av
 state.bin och starta nya Sund.exe i samma Windows-konto. För tjänst,
 stoppa tjänsten Sund, ersätt Sund.exe i %ProgramFiles%\Sund som
 administratör och starta tjänsten igen. Behåll datamappen.

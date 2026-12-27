@@ -2,9 +2,13 @@
 
 Svensk Windows-klient för Transmission 4.x med RSS, automatisk uppackning och valfri Plex-koppling. Samma program styr en lokal dator eller en fjärrserver.
 
-**[Hämta Sund för Windows x64](https://github.com/lerutis/chatgpt-test/raw/refs/heads/main/sund/downloads/Sund-0.5-Windows-x64.zip)** · [Installationsguide](LAS-MIG.txt) · [Versionshistorik](CHANGELOG.md)
+**[Hämta Sund för Windows x64](https://github.com/lerutis/chatgpt-test/raw/refs/heads/main/sund/downloads/Sund-0.6-Windows-x64.zip)** · [Installationsguide](LAS-MIG.txt) · [Versionshistorik](CHANGELOG.md)
 
-## Nytt i 0.5 · Öppna filer och välj rätt servermapp
+## Nytt i 0.6 · Snabbare överföringar
+
+Start, paus och flytt ger direkt återkoppling. Sund frågar Transmission om aktuell status direkt efter kommandot. Vid flytt står målet efter pilen tills Transmission rapporterar den nya mappen. Utfällda fillistor fortsätter uppdateras. Uppdatera båda datorerna vid fjärrstyrning.
+
+## Öppna filer och välj rätt servermapp
 
 Dra en eller flera .torrent-filer till Sund. Du kan också högerklicka i Utforskaren och välja **Öppna med → Sund.exe**. Kör den valfria filen **Oppna-med-Sund.cmd** för att registrera programmet som ett alternativ. Standardappen lämnas oförändrad.
 

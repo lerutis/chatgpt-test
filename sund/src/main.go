@@ -22,6 +22,7 @@ import (
 	"path/filepath"
 	"runtime"
 	"strings"
+	"sync"
 	"time"
 )
 
@@ -94,10 +95,20 @@ type Request struct {
 	Enable                        bool
 }
 
-func forward(w http.ResponseWriter, b []byte, host, code string) error {
-	pin, secret, ok := strings.Cut(code, ".")
-	if !ok || len(pin) != 64 || strings.ContainsAny(host, " /?#@") {
-		return errBad
+var peerPool struct {
+	sync.Mutex
+	pin    string
+	client *http.Client
+}
+
+func pinnedClient(pin string) *http.Client {
+	peerPool.Lock()
+	defer peerPool.Unlock()
+	if peerPool.pin == pin && peerPool.client != nil {
+		return peerPool.client
+	}
+	if peerPool.client != nil {
+		peerPool.client.CloseIdleConnections()
 	}
 	cfg := &tls.Config{MinVersion: tls.VersionTLS13, InsecureSkipVerify: true, VerifyConnection: func(cs tls.ConnectionState) error {
 		if len(cs.PeerCertificates) != 1 || hash(string(cs.PeerCertificates[0].Raw)) != pin {
@@ -105,7 +116,17 @@ func forward(w http.ResponseWriter, b []byte, host, code string) error {
 		}
 		return nil
 	}}
-	client := &http.Client{Timeout: 35 * time.Second, Transport: &http.Transport{TLSClientConfig: cfg, DisableKeepAlives: true}, CheckRedirect: local.CheckRedirect}
+	client := &http.Client{Timeout: 35 * time.Second, Transport: &http.Transport{TLSClientConfig: cfg, IdleConnTimeout: 45 * time.Second, MaxIdleConns: 4}, CheckRedirect: local.CheckRedirect}
+
+	peerPool.pin, peerPool.client = pin, client
+	return client
+}
+func forward(w http.ResponseWriter, b []byte, host, code string) error {
+	pin, secret, ok := strings.Cut(code, ".")
+	if !ok || len(pin) != 64 || strings.ContainsAny(host, " /?#@") {
+		return errBad
+	}
+	client := pinnedClient(pin)
 	req, e := http.NewRequest("POST", "https://"+net.JoinHostPort(host, "9285")+"/api", bytes.NewReader(b))
 	if e != nil {
 		return errBad
@@ -185,12 +206,25 @@ func handle(w http.ResponseWriter, r *http.Request, password string, here bool) 
 		return
 	}
 	mu.Lock()
-	defer mu.Unlock()
 	if !here && (!d.Remote || !strings.HasSuffix(pairing, "."+password)) {
+		mu.Unlock()
 		http.Error(w, "Session avslutad", 403)
 		return
 	}
+	if q.Action == "live" {
+		c, session := d.Config, sid
+		mu.Unlock()
+
+		rows, err := readRows(c, &session, false)
+		if err != nil {
+			http.Error(w, err.Error(), 502)
+			return
+		}
+		json.NewEncoder(w).Encode(M{"Torrents": rows})
+		return
+	}
 	if q.Action == "folders" {
+		defer mu.Unlock()
 		v, err := folders(q.Value)
 		if err != nil {
 			http.Error(w, err.Error(), 400)
@@ -231,18 +265,26 @@ func handle(w http.ResponseWriter, r *http.Request, password string, here bool) 
 				total += len(movieLists(f))
 			}
 		}
-		payload := M{"DefaultDir": defaultDir, "IncompleteDir": incompleteDir, "Discord": M{"Enabled": d.Discord.Enabled, "Channel": d.Discord.Channel, "HasToken": d.Discord.Token != "", "Status": discordStatus, "Count": total, "Sources": active}, "Events": d.Events, "Volumes": disks(), "Service": asService, "Plex": plex, "Limited": d.Previous != nil, "LimitError": speedError, "Host": host, "Config": c, "Feeds": feeds, "Jobs": d.Jobs, "Torrents": torrents, "Error": offline, "Seven": seven() != "", "Here": here, "Remote": d.Remote}
+		payload := M{"Live": true, "DefaultDir": defaultDir, "IncompleteDir": incompleteDir, "Discord": M{"Enabled": d.Discord.Enabled, "Channel": d.Discord.Channel, "HasToken": d.Discord.Token != "", "Status": discordStatus, "Count": total, "Sources": active}, "Events": d.Events, "Volumes": disks(), "Service": asService, "Plex": plex, "Limited": d.Previous != nil, "LimitError": speedError, "Host": host, "Config": c, "Feeds": feeds, "Jobs": d.Jobs, "Torrents": torrents, "Error": offline, "Seven": seven() != "", "Here": here, "Remote": d.Remote}
 		{
 			payload["Pair"] = pairing
 			payload["ServerError"] = serverError
 		}
-		json.NewEncoder(w).Encode(payload)
+		data, err := json.Marshal(payload)
+		mu.Unlock()
+		if err != nil {
+			http.Error(w, "Kunde inte läsa status", 500)
+			return
+		}
+		w.Write(data)
 		return
 	}
+	defer mu.Unlock()
 	if q.Action == "preview" {
 		json.NewEncoder(w).Encode(M{"Hits": movies(q.Value)})
 		return
 	}
+	revision++
 	oldBot := d.Discord
 	e = action(q)
 	if e == nil {
@@ -508,7 +550,7 @@ func runApp(dir string, ready chan bool) {
 			serverError = e.Error()
 		}
 	}
-	logEvent("System", "Sund 0.5 startad")
+	logEvent("System", "Sund 0.6 startad")
 	if e = save(); e != nil {
 		panic(e)
 	}
@@ -523,8 +565,8 @@ func runApp(dir string, ready chan bool) {
 	}
 	go func() {
 		for {
-			mu.Lock()
 			poll()
+			mu.Lock()
 			plexTick()
 			speedTick()
 			metadataCheck()

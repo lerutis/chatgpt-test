@@ -102,53 +102,82 @@ func save() error {
 var local = &http.Client{Timeout: 12 * time.Second, CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }}
 
 func rpc(method string, args M) (M, error) {
+	var result M
+	err := callRPC(d.Config, &sid, method, args, &result)
+	return result, err
+}
+
+func callRPC(c Config, session *string, method string, args M, out any) error {
 	b, _ := json.Marshal(M{"method": method, "arguments": args})
 	for i := 0; i < 2; i++ {
-		req, _ := http.NewRequest("POST", fmt.Sprintf("http://127.0.0.1:%d/transmission/rpc", d.Config.Port), bytes.NewReader(b))
-		req.Header.Set("X-Transmission-Session-Id", sid)
+		req, _ := http.NewRequest("POST", fmt.Sprintf("http://127.0.0.1:%d/transmission/rpc", c.Port), bytes.NewReader(b))
+		req.Header.Set("X-Transmission-Session-Id", *session)
 		req.Header.Set("Content-Type", "application/json")
-		if d.Config.User != "" {
-			req.SetBasicAuth(d.Config.User, d.Config.Password)
+		if c.User != "" {
+			req.SetBasicAuth(c.User, c.Password)
 		}
 		r, e := local.Do(req)
 		if e != nil {
-			return nil, errors.New("Ingen kontakt. Aktivera fjärråtkomst i Transmission och kontrollera porten.")
+			return errors.New("Ingen kontakt. Aktivera fjärråtkomst i Transmission och kontrollera porten.")
 		}
 		defer r.Body.Close()
 		if r.StatusCode == 409 {
-			sid = r.Header.Get("X-Transmission-Session-Id")
+			*session = r.Header.Get("X-Transmission-Session-Id")
 			continue
 		}
 		if r.StatusCode != 200 {
-			return nil, fmt.Errorf("Transmission svarade %s", r.Status)
+			return fmt.Errorf("Transmission svarade %s", r.Status)
 		}
 		var v struct {
 			Result    string
-			Arguments M
+			Arguments any
 		}
+		v.Arguments = out
 		if json.NewDecoder(r.Body).Decode(&v) != nil || v.Result != "success" {
-			return nil, fmt.Errorf("Transmission avvisade anropet (%s)", v.Result)
+			return fmt.Errorf("Transmission avvisade anropet (%s)", v.Result)
 		}
-		return v.Arguments, nil
+		return nil
 	}
-	return nil, errors.New("RPC-sessionen kunde inte startas")
+	return errors.New("RPC-sessionen kunde inte startas")
 }
+
+// Read directly into typed rows. Live requests never transfer file lists.
+func readRows(c Config, session *string, full bool) ([]Torrent, error) {
+	fields := "hashString name status rateDownload rateUpload totalSize percentDone downloadDir errorString"
+	if full {
+		fields += " files leftUntilDone doneDate fileStats metadataPercentComplete"
+	}
+	var reply struct{ Torrents []Torrent }
+	err := callRPC(c, session, "torrent-get", M{"fields": strings.Fields(fields)}, &reply)
+	if err == nil && reply.Torrents == nil {
+		err = errors.New("Okänt RPC-format")
+	}
+	return reply.Torrents, err
+}
+
+// Discard an in-flight background snapshot if a command overtook it.
+var revision uint64
+
 func poll() {
-	r, e := rpc("torrent-get", M{"fields": strings.Fields("hashString name status rateDownload rateUpload totalSize percentDone downloadDir errorString files leftUntilDone doneDate fileStats metadataPercentComplete")})
-	if e != nil {
-		offline = e.Error()
+	mu.Lock()
+	c, session, rev := d.Config, sid, revision
+	mu.Unlock()
+	list, e := readRows(c, &session, true)
+	mu.Lock()
+	defer mu.Unlock()
+	if rev != revision || c != d.Config {
 		return
 	}
-	var list []Torrent
-	b, _ := json.Marshal(r["torrents"])
-	if json.Unmarshal(b, &list) != nil {
-		offline = "Okänt RPC-format"
+	sid = session
+	if e != nil {
+		offline = e.Error()
 		return
 	}
 	torrents = list
 	offline = ""
 	schedule()
 }
+
 func public(ip net.IP) bool {
 	return ip.IsGlobalUnicast() && !ip.IsPrivate() && !ip.IsLoopback() && !(ip.To4() != nil && ip.To4()[0] == 100 && ip.To4()[1]&192 == 64)
 }

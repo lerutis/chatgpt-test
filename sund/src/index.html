@@ -11,8 +11,21 @@ body.dragging #fileDrop{display:flex}
 .picker span{color:#527078;font-weight:400}
 .picker input[type=file]{opacity:0;position:absolute;inset:0;height:100%;margin:0;cursor:pointer}
 #pending{margin-top:8px}#importTarget{overflow-wrap:anywhere}
+
+#transfers small{font-variant-numeric:tabular-nums}
+#transfers button{min-width:69px;transition:background .15s}
+#transfers .row:hover{background:#f8fbfc}
+#transfers .files{white-space:pre-wrap;overflow-wrap:anywhere;font-size:13px}
+#transfers summary{cursor:pointer}
+.target,.working{color:#145382}
+.working{background:#e2f1ff}
+@media(prefers-reduced-motion:no-preference){
+ .working::before{content:"";display:inline-block;width:8px;height:8px;border:2px solid currentColor;border-right-color:transparent;border-radius:50%;margin-right:6px;vertical-align:-1px;animation:rotate 1s linear infinite}
+ @keyframes rotate{to{transform:rotate(360deg)}}
+ progress::-webkit-progress-value{transition:width .35s ease}
+}
 </style>
-<aside><b class="brand"><svg viewBox="0 0 28 28" style="stroke:#102839;stroke-width:3"><path d="M4 12 Q9 5 14 11 T24 10 M4 19 Q9 12 14 18 T24 17"/></svg>Sund</b><div class="cap">Bibliotek</div><div id="nav" style="display:contents"></div><div class="fill"></div><button id="session" onclick="sessionDialog()"></button><small style="padding:6px 12px">Sund 0.5 · Transmission</small></aside>
+<aside><b class="brand"><svg viewBox="0 0 28 28" style="stroke:#102839;stroke-width:3"><path d="M4 12 Q9 5 14 11 T24 10 M4 19 Q9 12 14 18 T24 17"/></svg>Sund</b><div class="cap">Bibliotek</div><div id="nav" style="display:contents"></div><div class="fill"></div><button id="session" onclick="sessionDialog()"></button><small style="padding:6px 12px">Sund 0.6 · Transmission</small></aside>
 <div id="fileDrop"><b>Släpp för att lägga till</b><small>Välj mapp och bekräfta i nästa steg</small></div><main><header><h1 id="heading"></h1><div id="actions" class="row"></div></header><div class="warn" id="notice" onclick="if(s)go(3);else sessionDialog()"></div><div id="tools" class="bar"></div><div id="content"></div></main><dialog id="modal"></dialog><div id="toast" hidden></div>
 <script>
 if(location.hash.length===44){sessionStorage.setItem('sundKey',location.hash.slice(1));history.replaceState(null,'','/')}
@@ -23,8 +36,161 @@ const icon=i=>'<svg viewBox="0 0 24 24"><path d="'+paths[i]+'"/></svg>',titles=[
 let loading=false,tab=0,s,selected=new Set(),routes={},filter='',search='',peer={},timer,seq=0
 function toast(t){clearTimeout(timer);$('toast').hidden=false;$('toast').textContent=t;timer=setTimeout(()=>$('toast').hidden=true,5500)}
 async function api(Action,data={},target=peer){let r=await fetch('/api',{method:'POST',headers:{'X-Sund':'__KEY__'},body:JSON.stringify({Action,...data,...target})});if(!r.ok)throw Error(await r.text());return r.json()}
-async function run(a,d={},msg=''){try{await api(a,d);$('modal').close();if(msg)toast(msg);await load(true);return true}catch(e){if($('modal').open)$('err').textContent=e.message;else toast(e.message);return false}}
-async function load(force=false){loading=true;let n=++seq;try{let v=await api('state');if(n!==seq)return;s=v;$('session').innerHTML=icon(4)+'<div><small>'+(s.Here?'Lokalt':'Fjärrsession')+' · Byt</small><b>'+esc(s.Host)+'</b><small>'+(s.Service?'Windows-tjänst':'')+'</small></div>';$('notice').textContent=s.Error||s.ServerError||'';if(force)go(tab,true);else if(tab!=3&&!$('modal').open&&!document.querySelector('details[open]')&&!document.activeElement.matches('select'))draw();reviewBadge()}catch(e){if(n==seq)$('notice').textContent=e.message+' · Byt session eller öppna Sund.exe på nytt'}finally{loading=false}}
+async function run(a,d={},msg=''){try{await api(a,d);if(a==='config')resetLive();$('modal').close();if(msg)toast(msg);await load(true);return true}catch(e){if($('modal').open)$('err').textContent=e.message;else toast(e.message);return false}}
+// The live stream owns transfer status. Slower snapshots only supply file details.
+const pending=new Map(), pathKey=p=>String(p||'').replaceAll('\\','/').replace(/\/+$/,'').toLowerCase()
+let liveTimer, generation=0, latest=null, retry=0
+function resetLive(){
+ clearTimeout(liveTimer);generation++;pending.clear();latest=null;retry=0
+}
+function mergeDetails(rows,old){
+ const files=new Map((old||[]).map(t=>[t.HashString,t.Files]))
+ return rows.map(t=>({...t,Files:files.get(t.HashString)}))
+}
+function nextLive(delay=0){
+ clearTimeout(liveTimer)
+ const token=++generation
+ if(!s?.Live||document.hidden||(tab&&!pending.size))return
+ liveTimer=setTimeout(()=>readLive(token),delay)
+}
+async function readLive(token){
+ try{
+  const {Torrents}=await api('live')
+  if(token!==generation)return
+  retry=0;latest=Torrents
+  s.Torrents=mergeDetails(latest,s.Torrents)
+  s.Error='';$('notice').textContent=s.ServerError||''
+  const current=new Map(latest.map(t=>[t.HashString,t]))
+  let moved=0
+  for(const [id,op] of pending){
+   if(!op.sent)continue
+   const t=current.get(id)
+   const done=op.a==='remove'?!t:t&&(op.a==='move'?pathKey(t.DownloadDir)===op.target:op.a==='stop'?t.Status===0:op.a==='start'?t.Status!==0:true)
+   if(done){
+    pending.delete(id)
+    if(op.a==='move'&&!t.ErrorString)moved++
+   }else if(!t||t.ErrorString&&t.ErrorString!==op.error){
+    pending.delete(id);toast(t?.ErrorString||'Överföringen saknas i Transmission.')
+   }else if(Date.now()-op.at>30000){
+    pending.delete(id);toast('Visar senaste svaret från Transmission. Kontrollera status innan du försöker igen.')
+   }
+  }
+  if(moved)toast(moved===1?'Ny sökväg bekräftad av Transmission':moved+' nya sökvägar bekräftade av Transmission')
+  if(!tab){
+   for(const id of selected)if(!current.has(id))selected.delete(id)
+   draw()
+  }
+ }catch(e){
+  if(token!==generation)return
+  retry++;$('notice').textContent='Väntar på Transmission · '+e.message
+ }finally{
+  if(token===generation){
+   const fast=[...pending.values()].some(op=>op.sent&&Date.now()-op.at<2500)
+   nextLive(retry?Math.min(8000,1000*retry):fast?180:pending.size?650:1500)
+  }
+ }
+}
+document.addEventListener('visibilitychange',()=>nextLive())
+async function control(a,data){
+ const session=peer, ids=data.IDs
+ if(ids.some(id=>pending.has(id))){toast('Vänta på pågående åtgärd.');return false}
+ const rows=new Map(s.Torrents.map(t=>[t.HashString,t]))
+ const changed=ids.filter(id=>a!=='move'||pathKey(data.Targets[id])!==pathKey(data.Sources[id]))
+ if(!changed.length)throw Error('Alla valda överföringar har redan rätt mål.')
+ for(const id of changed)pending.set(id,{a,at:Date.now(),target:pathKey(data.Targets?.[id]),dest:data.Targets?.[id],error:rows.get(id)?.ErrorString})
+ if(a==='move')$('modal').close()
+ draw()
+ try{
+  await api(a,data,session)
+  if(peer!==session)return false
+  for(const id of changed){
+   const op=pending.get(id)
+   if(a==='verify'||!s.Live)pending.delete(id)
+   else if(op){op.sent=true;op.at=Date.now()}
+  }
+  if(a==='verify')toast('Verifiering begärd')
+  if(!s.Live){toast('Uppdatera Sund på servern för snabb status.');load()}
+  return true
+ }catch(e){
+  if(peer===session){for(const id of changed)pending.delete(id);toast(e.message)}
+  return false
+ }finally{
+  if(peer===session){if(!tab)draw();nextLive()}
+ }
+}
+const busyLabels={move:'Flyttar',stop:'Pausar',start:'Startar',verify:'Verifierar',remove:'Tar bort'}
+function put(el,text){if(el.textContent!==text)el.textContent=text}
+function makeRow(id){
+ const row=document.createElement('div')
+ row.className='row';row.dataset.hash=id
+ row.innerHTML='<input type="checkbox" aria-label="Markera"><div class="fill"><b></b><progress max="100"></progress><small></small><details><summary class="path"></summary><div class="files"></div></details><div class="path target"></div><div class="warn"></div></div><span class="pill"></span><button class="small"></button>'
+ for(const key of ['input','b','progress','small','details','summary','files','target','warn','span','button'])row[key]=row.querySelector(['files','target','warn'].includes(key)?'.'+key:key)
+ row.input.onchange=()=>{row.input.checked?selected.add(id):selected.delete(id);batch()}
+ row.button.onclick=()=>control(row.item.Status?'stop':'start',{IDs:[id]})
+ row.details.ontoggle=()=>showFiles(row)
+ return row
+}
+function showFiles(row){
+ if(!row.details.open||row.loaded&&row.loaded===row.item.Files)return
+ row.loaded=row.item.Files
+ put(row.files,row.loaded?.map(f=>f.Name+' · '+bytes(f.Length)).join('\n')||'Väntar på filinformation…')
+}
+function renderTransfers(ts,top){
+ let list=$('transfers')
+ if(!list){
+  $('content').innerHTML='<div id="metrics"></div><div class="panel" id="transfers"></div>'
+  list=$('transfers')
+ }
+ const metrics=$('metrics')
+ if(metrics.source!==top){metrics.innerHTML=top;metrics.source=top}
+ const existing=new Map([...list.children].map(r=>[r.dataset.hash,r]))
+ let cursor=list.firstElementChild
+ for(const t of ts){
+  const id=t.HashString,op=pending.get(id)
+  if(!hit(t.Name)||filter&&({active:4,pause:0,seed:6}[filter]!=t.Status))continue
+  const row=existing.get(id)||makeRow(id)
+  existing.delete(id)
+  if(row!==cursor)list.insertBefore(row,cursor)
+  cursor=row.nextElementSibling
+  const prev=row.item
+  row.item=t;row.input.checked=selected.has(id)
+  if(prev&&row.op===op&&prev.Status===t.Status&&prev.DownloadDir===t.DownloadDir&&
+     prev.Name===t.Name&&prev.RateDownload===t.RateDownload&&prev.RateUpload===t.RateUpload&&
+     prev.TotalSize===t.TotalSize&&prev.PercentDone===t.PercentDone&&prev.ErrorString===t.ErrorString){
+   showFiles(row);continue
+  }
+  row.op=op
+  put(row.b,t.Name);put(row.summary,t.DownloadDir)
+  const p=(100*t.PercentDone).toFixed(1)
+  if(row.progress.value!==Number(p))row.progress.value=p
+  put(row.small,p+' % · '+bytes(t.TotalSize)+'　↓ '+bytes(t.RateDownload)+'/s　↑ '+bytes(t.RateUpload)+'/s')
+  put(row.target,op?.dest?'→ '+op.dest:'')
+  put(row.warn,t.ErrorString||'')
+  put(row.span,op?busyLabels[op.a]+'…':['Pausad','I kö','Verifierar','I kö','Laddar ned','I kö','Delar'][t.Status])
+  row.span.className='pill '+(op?'working':t.Status?'':'muted')
+  row.button.disabled=!!op
+  put(row.button,t.Status?'Pausa':'Starta')
+  showFiles(row)
+ }
+ for(const row of existing.values())row.remove()
+ if(!list.children.length)list.innerHTML=empty(s.Error?'Väntar på Transmission':'Inga överföringar här',s.Error?'Öppna inställningarna för att ansluta.':'Släpp en .torrent-fil här eller välj från dina flöden.')
+}
+
+async function load(force=false){
+ loading=true;const n=++seq
+ try{
+  const v=await api('state')
+  if(n!==seq)return
+  if(latest&&v.Live&&(!tab||pending.size)){v.Torrents=mergeDetails(latest,v.Torrents);v.Error=s.Error}
+  s=v
+  $('session').innerHTML=icon(4)+'<div><small>'+(s.Here?'Lokalt':'Fjärrsession')+' · Byt</small><b>'+esc(s.Host)+'</b><small>'+(s.Service?'Windows-tjänst':'')+'</small></div>'
+  if(!retry)$('notice').textContent=s.Error||s.ServerError||''
+  if(force)go(tab,true)
+  else if(!tab||tab!=3&&!$('modal').open&&!document.querySelector('details[open]')&&!document.activeElement.matches('select'))draw()
+  reviewBadge()
+ }catch(e){if(n==seq)$('notice').textContent=e.message+' · Byt session eller öppna Sund.exe på nytt'}
+ finally{if(n===seq)loading=false}
+}
 function reviewBadge(){
  let b=$('nav').children[1];if(!b||!s)return
  let entries=s.Feeds.flatMap(f=>f.Items||[]).filter(x=>x.Status=='Granska'),better=entries.filter(x=>x.Warning?.includes('Högre upplösning')).length
@@ -32,7 +198,7 @@ function reviewBadge(){
  b.title=entries.length+' för godkännande · '+better+' med högre upplösning'
 }
 function go(i,keep=false){
- if(!s)return;if(!keep){selected.clear();routes={};filter=search=''}tab=i
+ if(!s)return;if(i===0&&tab!==0)latest=null;if(!keep){selected.clear();routes={};filter=search=''}tab=i;nextLive()
  $('nav').innerHTML=titles.map((t,j)=>'<button class="'+(i==j?'active':'')+'" onclick="go('+j+')">'+icon(j)+t+'</button>').join('')
  reviewBadge();$('heading').textContent=titles[i];$('actions').innerHTML=['<button class="primary" onclick="addDialog()">＋ Lägg till</button>','<button onclick="run(\'refresh\',{},\'Uppdaterar flöden…\')">Uppdatera</button><button class="primary" onclick="feedDialog()">＋ Nytt flöde</button>','','','',''][i]
  if(i==5)return discordPage();if(i==4)return eventLog()
@@ -46,7 +212,10 @@ const hit=n=>n.toLowerCase().includes(search.toLowerCase())
 const check=id=>'<input type="checkbox" aria-label="Markera" '+(selected.has(id)?'checked':'')+' onchange="this.checked?selected.add(\''+id+'\'):selected.delete(\''+id+'\');batch()">'
 function batch(){
  if(tab>1)return
- $('batch').innerHTML=!selected.size?'':'<small>'+selected.size+' valda</small>'+(tab?'<button class="primary" onclick="bulk(\'select\')">Hämta valda</button>':'<button class="small" onclick="moveDialog()">Flytta</button>'+['Starta','Pausa','Verifiera','Ta bort'].map((n,i)=>'<button class="small" onclick="bulk(\''+['start','stop','verify','remove'][i]+'\')">'+n+'</button>').join(''))
+ const bar=$('batch')
+ if(bar.count===selected.size)return
+ bar.count=selected.size
+ bar.innerHTML=!selected.size?'':'<small>'+selected.size+' valda</small>'+(tab?'<button class="primary" onclick="bulk(\'select\')">Hämta valda</button>':'<button class="small" onclick="moveDialog()">Flytta</button>'+['Starta','Pausa','Verifiera','Ta bort'].map((n,i)=>'<button class="small" onclick="bulk(\''+['start','stop','verify','remove'][i]+'\')">'+n+'</button>').join(''))
 }
 async function bulk(a){
  if(a=='select'){
@@ -54,7 +223,11 @@ async function bulk(a){
  if(items.some(x=>x.Kind=='Standard'&&x.Status=='Granska'&&!routes[x.ID]))return toast('Välj en mapp för varje osäker träff.')
  if(items.some(x=>x.Warning?.includes('dubblett')||x.Warning?.includes('upplösning'))&&!confirm('Hämta även markerade dubbletter som separata överföringar?'))return
  }
- if(a=='remove'&&!confirm('Ta bort från Transmission och behålla filerna?'))return;if(await run(a,{IDs:[...selected],Routes:routes})){if(a!='stop')selected.clear();draw()}}
+ if(a=='remove'&&!confirm('Ta bort från Transmission och behålla filerna?'))return;const ids=[...selected],original=tab
+ if(await (a==='select'?run(a,{IDs:ids,Routes:routes}):control(a,{IDs:ids}))&&tab===original){
+  if(a!=='stop')for(const id of ids)selected.delete(id)
+  draw()
+ }}
 function servicePath(p){
  let v=(p||'').replaceAll(String.fromCharCode(92),'/').toLowerCase()+'/'
  return v.includes('/windows/serviceprofiles/')||v.includes('/windows/system32/config/systemprofile/')
@@ -67,6 +240,7 @@ function options(k){return ['Standard','TV','Film'].map(x=>{
 function moveDialog(){
  let ts=(s.Torrents||[]).filter(t=>selected.has(t.HashString))
  if(!ts.length)return toast('Markera först överföringar.')
+ if(ts.some(t=>pending.has(t.HashString)))return toast('Vänta på pågående åtgärd.')
  if(ts.some(t=>t.Status!==0))return toast('Pausa alla valda och vänta tills de visar Pausad.')
  let ids=ts.map(t=>t.HashString),sources={},targets={},routes={}
  let body='<p>Kontrollera målen på <b>'+esc(s.Host)+'</b>. Transmission flyttar torrentens egna filer. Uppackade kopior följer inte med.</p>'
@@ -76,7 +250,7 @@ function moveDialog(){
  })
  dialog('Flytta markerade',body+'<small>Vänta på den nya sökvägen och kontrollera att flytten är klar innan du startar igen. Jobb som redan ligger rätt hoppas över.</small>','Flytta filer',async()=>{
  if(ids.some(id=>!targets[id]||servicePath(targets[id])))throw Error('Ange rätt mappar i Inställningar först.')
- if(await run('move',{IDs:ids,Routes:routes,Targets:targets,Sources:sources},'Flytt begärd. Kontrollera sökvägen innan du startar.')){selected.clear();draw()}
+ if(await control('move',{IDs:ids,Routes:routes,Targets:targets,Sources:sources})&&!tab){for(const id of ids)selected.delete(id);draw()}
  })
  ids.forEach((id,i)=>{
  let el=$('pick'+i)
@@ -95,10 +269,7 @@ function draw(){
  if(bad.length||servicePath(s.IncompleteDir)||(!s.Config.Base&&servicePath(s.DefaultDir)))top+='<div class="panel pad warn"><b>Kontrollera servermapparna</b><p>'+(bad.length?bad.length+' överföringar har en Windows-tjänsteprofil som mål. Ställ in rätt mapp, pausa dem, markera och välj Flytta. ':'')+(servicePath(s.IncompleteDir)?'Ändra även mappen för pågående hämtningar i Transmission. ':'')+'</p><button class="small" onclick="go(3)">Servermappar</button></div>'
  let upgrades=s.Feeds.flatMap(f=>f.Items||[]).filter(x=>x.Status=='Granska'&&x.Warning?.includes('Högre upplösning')).length
  if(upgrades)top+='<div class="bar"><button class="warn" onclick="go(1);filter=\'review\';go(1,true)">'+upgrades+' förslag med högre upplösning · Granska</button></div>'
- for(let t of ts){if(!hit(t.Name)||filter&&({active:4,pause:0,seed:6}[filter]!=t.Status))continue
- let p=(100*t.PercentDone).toFixed(1),id=t.HashString
- rows+='<div class="row">'+check(id)+'<div class="fill"><b>'+esc(t.Name)+'</b><progress max="100" value="'+p+'"></progress><small>'+p+' % · '+bytes(t.TotalSize)+'　↓ '+bytes(t.RateDownload)+'/s　↑ '+bytes(t.RateUpload)+'/s</small><details><summary class="path">'+esc(t.DownloadDir)+'</summary>'+(t.Files||[]).map(f=>esc(f.Name)+' · '+bytes(f.Length)).join('<br>')+'</details><div class="warn">'+esc(t.ErrorString)+'</div></div><span class="pill '+(t.Status?'':'muted')+'">'+['Pausad','I kö','Verifierar','I kö','Laddar ned','I kö','Delar'][t.Status]+'</span><button class="small" onclick="run(\''+(t.Status?'stop':'start')+'\',{IDs:[\''+id+'\']})">'+(t.Status?'Pausa':'Starta')+'</button></div>'}
- rows||=empty(s.Error?'Väntar på Transmission':'Inga överföringar här',s.Error?'Öppna inställningarna för att ansluta.':'Släpp en .torrent-fil här eller välj från dina flöden.')
+ return renderTransfers(ts,top)
  }else if(tab==1){
  for(let f of s.Feeds){if(filter=='review'?!f.Items?.some(x=>x.Status=='Granska'):filter&&filter!=f.ID)continue
  rows+='<div class="row" style="background:#edf3f7"><div class="fill"><b>'+esc(f.Name)+'</b> <span class="pill">'+(f.Paused?'Pausad':f.Auto?'Auto · '+esc(f.Include)+' '+(f.Rules?.length||0)+' serieregler':'Manuellt')+'</span><div class="sub">'+esc(f.Error||(f.Checked?'Senast kontrollerat '+new Date(f.Checked*1000).toLocaleString('sv-SE'):'Inte hämtat ännu'))+'</div></div><button class="small" onclick="feedDialog(\''+f.ID+'\')">Redigera</button></div>'
@@ -123,7 +294,7 @@ function dialog(title,body,ok,fn){
  $('modal').firstChild.onsubmit=async e=>{e.preventDefault();if(!e.submitter)return;e.submitter.disabled=true;try{await fn()}catch(x){$('err').textContent=x.message}finally{e.submitter.disabled=false}}
  $('modal').showModal()
 }
-async function switchTo(p){if('Host'in p&&!p.Host)throw Error('Ange servernamn');let state=await api('state',{},p);seq++;peer=p;s=state;$('modal').close();go(0);load()}
+async function switchTo(p){if('Host'in p&&!p.Host)throw Error('Ange servernamn');let state=await api('state',{},p);seq++;resetLive();peer=p;s=state;$('modal').close();go(0);load()}
 function feedDialog(id){
  let f=s.Feeds.find(f=>f.ID==id)||{}
  dialog(id?'Redigera flöde':'Nytt flöde',field('fname','Namn',f.Name)+field('url','RSS eller Atom · HTTPS','','password',id?'Tomt behåller adressen':'https://…')+box('auto','Hämta nya träffar automatiskt',f.Auto)+field('inc','Alla ord måste finnas',f.Include,'text','Exempelserie 1080p')+field('exc','Uteslut om något ord finns',f.Exclude,'text','cam sample')+'<small>Grundregeln och varje serieregel är separata alternativ. Lämna grundregeln tom om bara serieregler ska gälla. Gäller nya länkar efter första hämtningen.</small><div id="rules"></div><button type="button" onclick="ruleRow()">＋ Serieregel</button>'+box('paused','Pausa flöde',f.Paused)+(id?'<button type="button" onclick="if(confirm(\'Ta bort flödet?\')){filter=\'\';run(\'delete\',{ID:\''+id+'\'})}">Ta bort</button>':''),'Spara',()=>run('feed',{Feed:{Rules:rules(),ID:id,Name:val('fname'),URL:val('url'),Auto:$('auto').checked,Include:val('inc'),Exclude:val('exc'),Paused:$('paused').checked}}));for(let r of f.Rules||[])ruleRow(r)
@@ -156,7 +327,7 @@ function addDialog(item=null){
  let Value=file?(file.Value||await asBase64(file.file)):link
  await api(file?'file':'link',{Value,Kind,Expected},target)
  $('modal').close();toast('Skickad till '+host)
- await load()
+ nextLive();await load()
  }finally{addingFile=false;controls.forEach(x=>x.disabled=false);nextImport()}
  })
  const show=()=>{let p=destFor(val('kind'),paths,standard);$('dest').textContent=(!p?'Mapp saknas · välj under Inställningar → Servermappar':servicePath(p)?'Spärrad tjänsteprofil · '+p:p);$('dest').className='path '+(!p||servicePath(p)?'warn':'')}
@@ -269,7 +440,12 @@ async function boot(){
  if(prefs.Last){peer={Profile:prefs.Last};$('session').textContent='Ansluter · '+prefs.Last}
  await load(true)
  }catch(e){$('notice').textContent=e.message+' · Starta Sund.exe från det konto som installerade tjänsten.';return}
- pickUp();setInterval(pickUp,900);setInterval(()=>{if(!loading)load(!s)},4000)
+ pickUp();setInterval(pickUp,900);let last=Date.now()
+ setInterval(()=>{
+  if(!loading&&!document.hidden&&Date.now()-last>=(!tab&&s?.Live?12000:4000)){
+   last=Date.now();load(!s)
+  }
+ },1000)
 }
 function eventLog(){
  $('tools').innerHTML='<div class="row"><input id="query" placeholder="Sök i loggen"><select id="area"><option value="">Alla händelser</option>'+[...new Set((s.Events||[]).map(x=>x.Area))].map(a=>'<option>'+esc(a)+'</option>').join('')+'</select></div><small>Senaste 500 händelser</small>'
