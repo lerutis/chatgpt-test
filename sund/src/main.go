@@ -81,6 +81,8 @@ func listen(enable bool) error {
 }
 
 type Request struct {
+	Expected                      string
+	Targets, Sources              map[string]string
 	Discord                       DiscordSettings
 	Profile                       string
 	Kind                          string
@@ -125,6 +127,10 @@ func handle(w http.ResponseWriter, r *http.Request, password string, here bool) 
 		http.Error(w, "Host", 403)
 		return
 	}
+	if here && r.URL.Path == "/open" {
+		receive(w, r)
+		return
+	}
 	if here && r.URL.Path == "/" {
 		w.Header().Set("Content-Type", "text/html; charset=utf-8")
 		if asService {
@@ -148,6 +154,9 @@ func handle(w http.ResponseWriter, r *http.Request, password string, here bool) 
 	w.Header().Set("Content-Type", "application/json")
 	if here {
 		switch q.Action {
+		case "pickup":
+			pickup(w, q)
+			return
 		case "profiles", "remember", "forget", "last":
 			profiles(w, q)
 			return
@@ -222,7 +231,7 @@ func handle(w http.ResponseWriter, r *http.Request, password string, here bool) 
 				total += len(movieLists(f))
 			}
 		}
-		payload := M{"Discord": M{"Enabled": d.Discord.Enabled, "Channel": d.Discord.Channel, "HasToken": d.Discord.Token != "", "Status": discordStatus, "Count": total, "Sources": active}, "Events": d.Events, "Volumes": disks(), "Service": asService, "Plex": plex, "Limited": d.Previous != nil, "LimitError": speedError, "Host": host, "Config": c, "Feeds": feeds, "Jobs": d.Jobs, "Torrents": torrents, "Error": offline, "Seven": seven() != "", "Here": here, "Remote": d.Remote}
+		payload := M{"DefaultDir": defaultDir, "IncompleteDir": incompleteDir, "Discord": M{"Enabled": d.Discord.Enabled, "Channel": d.Discord.Channel, "HasToken": d.Discord.Token != "", "Status": discordStatus, "Count": total, "Sources": active}, "Events": d.Events, "Volumes": disks(), "Service": asService, "Plex": plex, "Limited": d.Previous != nil, "LimitError": speedError, "Host": host, "Config": c, "Feeds": feeds, "Jobs": d.Jobs, "Torrents": torrents, "Error": offline, "Seven": seven() != "", "Here": here, "Remote": d.Remote}
 		{
 			payload["Pair"] = pairing
 			payload["ServerError"] = serverError
@@ -237,7 +246,7 @@ func handle(w http.ResponseWriter, r *http.Request, password string, here bool) 
 	oldBot := d.Discord
 	e = action(q)
 	if e == nil {
-		logEvent("Klient", map[string]string{"discord": "Discord-inställningar sparade", "config": "Inställningar sparade", "select": "RSS-val skickat", "feed": "Flöde sparat", "delete": "Flöde borttaget", "refresh": "Uppdatering begärd", "remote": "Fjärråtkomst ändrad", "ignore": "Träff ignorerad", "start": "Start begärd", "stop": "Paus begärd", "verify": "Verifiering begärd", "remove": "Borttagen från kön", "link": "Länk tillagd", "file": "Torrentfil tillagd", "unpack": "Uppackning beställd", "plex": "Plex-synk begärd"}[q.Action])
+		logEvent("Klient", map[string]string{"move": "Flytt begärd i Transmission", "discord": "Discord-inställningar sparade", "config": "Inställningar sparade", "select": "RSS-val skickat", "feed": "Flöde sparat", "delete": "Flöde borttaget", "refresh": "Uppdatering begärd", "remote": "Fjärråtkomst ändrad", "ignore": "Träff ignorerad", "start": "Start begärd", "stop": "Paus begärd", "verify": "Verifiering begärd", "remove": "Borttagen från kön", "link": "Länk tillagd", "file": "Torrentfil tillagd", "unpack": "Uppackning beställd", "plex": "Plex-synk begärd"}[q.Action])
 	} else {
 		logEvent("Fel", e.Error())
 		save()
@@ -288,7 +297,10 @@ func action(q Request) error {
 		if e := validate(c); e != nil {
 			return e
 		}
-		for _, p := range []string{c.TV, c.Film, c.Output} {
+		for _, p := range []string{c.TV, c.Film, c.Output, c.Base} {
+			if p != "" && servicePath(p) {
+				return errors.New("Välj en mapp utanför Windows tjänsteprofil")
+			}
 			if p != "" && !filepath.IsAbs(p) {
 				return errors.New("Ange absoluta sökvägar på servern")
 			}
@@ -319,6 +331,8 @@ func action(q Request) error {
 		if c.PlexToken != d.Config.PlexToken || c.Plex != d.Config.Plex {
 			resetPlex()
 		}
+		sessionSeen = 0
+		incompleteDir = ""
 		defaultDir = ""
 		d.Config = c
 		sid = ""
@@ -391,8 +405,13 @@ func action(q Request) error {
 				}
 			}
 		}
+	case "move":
+		return moveSelected(q)
 	case "file":
-		e := addChecked(route(M{"metainfo": q.Value}, q.Kind))
+		if _, err := torrentBytes(q.Value); err != nil {
+			return err
+		}
+		e := addRouted(M{"metainfo": q.Value}, q.Kind, q.Expected)
 		return e
 	case "link":
 		if !strings.HasPrefix(q.Value, "magnet:?") && !strings.HasPrefix(q.Value, "https://") {
@@ -406,7 +425,7 @@ func action(q Request) error {
 			}
 			a = M{"metainfo": base64.StdEncoding.EncodeToString(b)}
 		}
-		e := addChecked(route(a, q.Kind))
+		e := addRouted(a, q.Kind, q.Expected)
 		return e
 	case "start", "stop", "verify", "remove":
 		if len(q.IDs) == 0 {
@@ -444,12 +463,32 @@ func runApp(dir string, ready chan bool) {
 	}
 	l, e := net.Listen("tcp", "127.0.0.1:9284")
 	if e != nil {
-		fmt.Println(e)
+		if !asService && len(startup) > 0 {
+			dirs := []string{dir}
+			if root := os.Getenv("ProgramData"); root != "" {
+				dirs = append(dirs, filepath.Join(root, "SundService"))
+			}
+			active, err := sendAttachments("http://127.0.0.1:9284/open", dirs, startup)
+			if err != nil {
+				reportOpenError(err)
+				return
+			}
+			if active {
+				return
+			}
+		}
 		if runtime.GOOS == "windows" && !asService {
 			launch()
 		}
 		return
 	}
+	if e = os.WriteFile("import.key", []byte(inboxKey), 0600); e != nil {
+		panic(e)
+	}
+	for _, a := range startup {
+		pushAttachment(a)
+	}
+	startup = nil
 	if e = readData(); e != nil {
 		panic(e)
 	}
@@ -469,7 +508,7 @@ func runApp(dir string, ready chan bool) {
 			serverError = e.Error()
 		}
 	}
-	logEvent("System", "Sund 0.4 startad")
+	logEvent("System", "Sund 0.5 startad")
 	if e = save(); e != nil {
 		panic(e)
 	}

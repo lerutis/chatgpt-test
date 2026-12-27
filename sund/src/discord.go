@@ -258,7 +258,7 @@ func (b *bot) click(s *dg.Session, e *dg.InteractionCreate) {
 	if v.Action == "choose" {
 		target := "Film"
 		if d.Config.Film == "" {
-			target = "Transmissions standardmapp"
+			target = "Gemensam mapp"
 		}
 		mu.Unlock()
 		text := "**" + v.Hit.Title + "**\nMål · " + target

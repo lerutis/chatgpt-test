@@ -13,13 +13,13 @@ mkdir -p dist "$stage/src"
  GOOS=windows GOARCH=amd64 CGO_ENABLED=0 go build -buildvcs=false -trimpath -ldflags="-s -w" -o "$stage/Sund.exe" .
 )
 cp src/*.go src/index.html src/go.mod src/go.sum "$stage/src/"
-cp ./*.ps1 LAS-MIG.txt DISCORD.md LICENSE-*.txt "$stage/"
-out="$PWD/dist/Sund-0.4-Windows-x64.zip"
+cp ./*.ps1 ./*.cmd LAS-MIG.txt DISCORD.md LICENSE-*.txt "$stage/"
+out="$PWD/dist/Sund-0.5-Windows-x64.zip"
 (
  cd "$stage"
- sha256sum Sund.exe *.ps1 > SHA256.txt
+ sha256sum Sund.exe *.ps1 *.cmd > SHA256.txt
  zip -rq "$stage.zip" .
 )
 mv "$stage.zip" "$out"
 unzip -tq "$out"
-(cd dist && sha256sum Sund-0.4-Windows-x64.zip > SHA256SUMS.txt)
+(cd dist && sha256sum Sund-0.5-Windows-x64.zip > SHA256SUMS.txt)

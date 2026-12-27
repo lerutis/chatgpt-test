@@ -119,11 +119,19 @@ func readData() error {
 var asService bool
 
 func main() {
+	if len(os.Args) == 2 && (os.Args[1] == "--register-open" || os.Args[1] == "--remove-open") {
+		if e := registerOpen(os.Args[1] == "--remove-open"); e != nil {
+			reportOpenError(e)
+			os.Exit(1)
+		}
+		return
+	}
 	asService = len(os.Args) > 1 && os.Args[1] == "--service"
 	if asService {
 		serviceStart()
 		return
 	}
+	startup = commandFiles(os.Args[1:])
 	dir, e := os.UserConfigDir()
 	if e != nil {
 		panic(e)
@@ -162,7 +170,7 @@ func volume(p string) Volume {
 }
 func disks() map[string]Volume {
 	m := map[string]Volume{}
-	for k, p := range map[string]string{"Film": d.Config.Film, "TV": d.Config.TV, "Uppackning": d.Config.Output, "Standard": defaultDir} {
+	for k, p := range map[string]string{"Gemensam": d.Config.Base, "Film": d.Config.Film, "TV": d.Config.TV, "Uppackning": d.Config.Output, "Standard": defaultDir} {
 		if p != "" {
 			m[k] = volume(p)
 		}
@@ -329,7 +337,7 @@ func speedTick() {
 	if active && d.Previous != nil {
 		return
 	}
-	if !active && defaultDir != "" {
+	if !active && defaultDir != "" && now()-sessionSeen < 30 {
 		return
 	}
 	r, e := rpc("session-get", M{})
@@ -337,7 +345,7 @@ func speedTick() {
 		speedError = e.Error()
 		return
 	}
-	defaultDir, _ = r["download-dir"].(string)
+	sessionPaths(r)
 	if !active {
 		return
 	}

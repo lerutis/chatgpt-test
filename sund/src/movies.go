@@ -182,6 +182,9 @@ func allowedMovie(hit MovieHit) (Item, string) {
 	if note != hit.Note {
 		return x, "Biblioteket har ändrats. Sök igen."
 	}
+	if _, err := destination("Film"); err != nil {
+		return x, "Kontrollera filmmappen i Sund först."
+	}
 	x.Kind = "Film"
 	return x, ""
 }

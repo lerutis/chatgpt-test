@@ -20,6 +20,7 @@ import (
 
 type M map[string]any
 type Config struct {
+	Base                                   string
 	Plex, CheckDisk, Schedule, StreamLimit bool
 	PlexToken, From, To                    string
 	Down, Up, Reserve                      int
@@ -360,7 +361,7 @@ func enqueue(x Item, result chan error) {
 		delete(adding, x.ID)
 		delete(pending, x.ID)
 		if e == nil {
-			e = addChecked(route(a, x.Kind))
+			e = addRouted(a, x.Kind, "")
 		}
 		if e != nil {
 			d.History[x.ID] = "Fel · " + e.Error()

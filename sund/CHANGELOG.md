@@ -1,5 +1,11 @@
 # Versionshistorik
 
+## 0.5.0 · Testversion
+
+- Dra och släpp, Windows Öppna med och överlämning till redan startad klient.
+- Ny gemensam servermapp, synligt mål före start och spärr mot tjänsteprofilen.
+- Flytt av pausade överföringar med kontroll av målkonflikter.
+
 ## 0.4.0 · Testversion
 
 - Discord-bot för filmbeställningar i en vald textkanal med personliga val och bekräftelse.

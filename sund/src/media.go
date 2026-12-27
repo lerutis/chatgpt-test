@@ -340,14 +340,6 @@ func category(title string) string {
 	}
 	return "Standard"
 }
-func route(a M, kind string) M {
-	p := map[string]string{"TV": d.Config.TV, "Film": d.Config.Film}[kind]
-	if p != "" {
-		a["download-dir"] = p
-	}
-	return a
-}
-
 func copyExclusive(root *os.Root, src, dest string) error {
 	in, e := root.Open(src)
 	if e != nil {

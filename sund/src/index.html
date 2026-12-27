@@ -4,9 +4,16 @@
 
 *{box-sizing:border-box}body{margin:0;color:#172e3c;background:#f5f7fa;font:14px/1.5 "Segoe UI",Arial,sans-serif}aside{width:218px;background:#102839;color:white;height:100vh;position:fixed;padding:23px 15px;display:flex;flex-direction:column;gap:6px;overflow:auto}main{margin-left:218px;padding:32px 4%;max-width:1550px}b,h1,h2{font-weight:650}h1{font-size:28px;letter-spacing:-.9px;margin:0}h2{font-size:18px;margin:0 0 12px}.brand{font-size:24px;letter-spacing:-1px;display:flex;align-items:center;gap:11px;margin:2px 12px 30px}.brand svg{background:#63e4c4;padding:5px;border-radius:12px;width:39px;height:39px}button,input,select{font:inherit;color:inherit;padding:9px 13px;border:1px solid #d6dee6;border-radius:8px;background:white;min-width:0}button,select,input[type=checkbox]{cursor:pointer}button{font-weight:600;white-space:nowrap}button:hover{filter:brightness(.94)}button:disabled{opacity:.5;cursor:default}input[type=checkbox]{accent-color:#008776;width:17px;height:17px;flex-shrink:0}aside button{background:transparent;text-align:left;border:none;color:#bbcad5;display:flex;align-items:center;gap:12px;padding:12px}aside button:hover,aside .active{background:#204355;color:#70ebce}aside small{color:#93abbb}small,.sub{color:#627585;font-size:13px}.cap{font-size:11px;letter-spacing:1.6px;font-weight:bold;text-transform:uppercase;margin:16px 12px 4px;color:#8ca9ba}.fill{flex:1;min-width:0;overflow-wrap:anywhere}.row,.bar,header{display:flex;align-items:center;gap:10px;flex-wrap:wrap}.bar,header{justify-content:space-between;margin-bottom:20px}.primary{background:#007c6b;color:white;border:1px solid #007c6b}.panel,dialog{background:white;border:1px solid #dfe5ec;border-radius:14px;overflow:hidden;margin-bottom:18px}.panel>.row{padding:16px 19px;border-bottom:1px solid #e8edf1}.panel>.row:last-child{border:0}.pad{padding:22px}.pill{font-size:12px;font-weight:600;background:#e2f6f0;color:#07695e;padding:4px 9px;border-radius:7px}.warn{background:#fff0d9;color:#924812}.muted{background:#eef1f6;color:#4e6378}.empty{text-align:center;padding:56px 18px}.empty svg{color:#008776;width:44px;height:44px;margin-bottom:12px}.rates{display:flex;gap:36px;margin-bottom:25px;flex-wrap:wrap}.rates b{font-size:18px;display:block;font-variant-numeric:tabular-nums}.rates small{display:block}progress{width:100%;height:6px;accent-color:#008c77;display:block;margin:10px 0 6px}svg{width:19px;height:19px;vertical-align:middle;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}label{display:block;font-size:13px;font-weight:600;margin:13px 0}label input:not([type=checkbox]),label select{display:block;width:100%;margin-top:5px;font-weight:400}label input[type=checkbox]{vertical-align:middle;margin-right:8px}dialog{margin:auto;width:min(500px,95vw);padding:24px;max-height:92vh;overflow:auto;color:inherit}dialog::backdrop{background:#10283977}.bottom{margin-top:24px;justify-content:flex-end}#toast{position:fixed;bottom:22px;right:24px;background:#162f43;color:white;padding:13px 18px;border-radius:10px;max-width:85vw;z-index:5}#notice{border-radius:10px;margin-bottom:20px;cursor:pointer}#notice:not(:empty){padding:12px 16px}.name{overflow-wrap:anywhere}.small{font-size:12px;padding:6px 9px}.grid{display:grid;grid-template-columns:1fr 1fr;gap:0 16px}.wide{width:100%}details{margin-top:6px}summary{cursor:pointer}#session{overflow-wrap:anywhere;white-space:normal;border:1px solid #325064}#session b{display:block;color:white}.link{border:none;background:none;color:#007c6b;padding:4px}.path{font:12px Consolas,monospace;overflow-wrap:anywhere;color:#536778}#search{width:200px}#tools:empty{display:none}
 @media(max-width:820px){aside{position:static;width:auto;height:auto;flex-direction:row;flex-wrap:wrap;padding:9px;gap:3px}aside button{padding:7px;font-size:12px;gap:5px}.brand{font-size:19px;margin:0 7px}.brand svg{width:30px;height:30px}.cap,aside .fill,aside small{display:none}main{margin:0;padding:20px 12px}.rates{gap:20px}.row .fill{min-width:140px}#search{width:140px}h1{font-size:23px}.panel>.row{padding:13px}.grid{display:block}}
+#fileDrop{position:fixed;inset:12px;z-index:20;background:#e8fff9f5;border:3px dashed #008776;border-radius:20px;align-items:center;justify-content:center;flex-direction:column;pointer-events:none;color:#006658;font-size:21px;display:none}
+body.dragging #fileDrop{display:flex}
+.picker{position:relative;display:grid;gap:4px;text-align:center;padding:22px;border:2px dashed #b6d2d2;background:#f6fafb;border-radius:12px;overflow-wrap:anywhere;cursor:pointer}
+.picker:hover,.picker:focus-within,.dragging .picker{background:#e2faf3;border-color:#008776}
+.picker span{color:#527078;font-weight:400}
+.picker input[type=file]{opacity:0;position:absolute;inset:0;height:100%;margin:0;cursor:pointer}
+#pending{margin-top:8px}#importTarget{overflow-wrap:anywhere}
 </style>
-<aside><b class="brand"><svg viewBox="0 0 28 28" style="stroke:#102839;stroke-width:3"><path d="M4 12 Q9 5 14 11 T24 10 M4 19 Q9 12 14 18 T24 17"/></svg>Sund</b><div class="cap">Bibliotek</div><div id="nav" style="display:contents"></div><div class="fill"></div><button id="session" onclick="sessionDialog()"></button><small style="padding:6px 12px">Sund 0.4 · Transmission</small></aside>
-<main><header><h1 id="heading"></h1><div id="actions" class="row"></div></header><div class="warn" id="notice" onclick="if(s)go(3);else sessionDialog()"></div><div id="tools" class="bar"></div><div id="content"></div></main><dialog id="modal"></dialog><div id="toast" hidden></div>
+<aside><b class="brand"><svg viewBox="0 0 28 28" style="stroke:#102839;stroke-width:3"><path d="M4 12 Q9 5 14 11 T24 10 M4 19 Q9 12 14 18 T24 17"/></svg>Sund</b><div class="cap">Bibliotek</div><div id="nav" style="display:contents"></div><div class="fill"></div><button id="session" onclick="sessionDialog()"></button><small style="padding:6px 12px">Sund 0.5 · Transmission</small></aside>
+<div id="fileDrop"><b>Släpp för att lägga till</b><small>Välj mapp och bekräfta i nästa steg</small></div><main><header><h1 id="heading"></h1><div id="actions" class="row"></div></header><div class="warn" id="notice" onclick="if(s)go(3);else sessionDialog()"></div><div id="tools" class="bar"></div><div id="content"></div></main><dialog id="modal"></dialog><div id="toast" hidden></div>
 <script>
 if(location.hash.length===44){sessionStorage.setItem('sundKey',location.hash.slice(1));history.replaceState(null,'','/')}
 window.sundKey=sessionStorage.getItem('sundKey')||''
@@ -39,7 +46,7 @@ const hit=n=>n.toLowerCase().includes(search.toLowerCase())
 const check=id=>'<input type="checkbox" aria-label="Markera" '+(selected.has(id)?'checked':'')+' onchange="this.checked?selected.add(\''+id+'\'):selected.delete(\''+id+'\');batch()">'
 function batch(){
  if(tab>1)return
- $('batch').innerHTML=!selected.size?'':'<small>'+selected.size+' valda</small>'+(tab?'<button class="primary" onclick="bulk(\'select\')">Hämta valda</button>':['Starta','Pausa','Verifiera','Ta bort'].map((n,i)=>'<button class="small" onclick="bulk(\''+['start','stop','verify','remove'][i]+'\')">'+n+'</button>').join(''))
+ $('batch').innerHTML=!selected.size?'':'<small>'+selected.size+' valda</small>'+(tab?'<button class="primary" onclick="bulk(\'select\')">Hämta valda</button>':'<button class="small" onclick="moveDialog()">Flytta</button>'+['Starta','Pausa','Verifiera','Ta bort'].map((n,i)=>'<button class="small" onclick="bulk(\''+['start','stop','verify','remove'][i]+'\')">'+n+'</button>').join(''))
 }
 async function bulk(a){
  if(a=='select'){
@@ -47,8 +54,36 @@ async function bulk(a){
  if(items.some(x=>x.Kind=='Standard'&&x.Status=='Granska'&&!routes[x.ID]))return toast('Välj en mapp för varje osäker träff.')
  if(items.some(x=>x.Warning?.includes('dubblett')||x.Warning?.includes('upplösning'))&&!confirm('Hämta även markerade dubbletter som separata överföringar?'))return
  }
- if(a=='remove'&&!confirm('Ta bort från Transmission och behålla filerna?'))return;if(await run(a,{IDs:[...selected],Routes:routes})){selected.clear();draw()}}
-function options(k){return ['Standard','TV','Film'].map(x=>'<option '+(x==k?'selected':'')+' value="'+x+'">'+x+(x!='Standard'&&!s.Config[x]?' → standard':'')+'</option>').join('')}
+ if(a=='remove'&&!confirm('Ta bort från Transmission och behålla filerna?'))return;if(await run(a,{IDs:[...selected],Routes:routes})){if(a!='stop')selected.clear();draw()}}
+function servicePath(p){
+ let v=(p||'').replaceAll(String.fromCharCode(92),'/').toLowerCase()+'/'
+ return v.includes('/windows/serviceprofiles/')||v.includes('/windows/system32/config/systemprofile/')
+}
+function destFor(k,paths=s.Config,standard=s.DefaultDir){return paths[k]||paths.Base||(k==='Standard'?standard:'')||''}
+function options(k){return ['Standard','TV','Film'].map(x=>{
+ let p=destFor(x)
+ return '<option '+(x==k?'selected':'')+' value="'+x+'" title="'+esc(p)+'">'+x+(!p?' · saknas':servicePath(p)?' · spärrad':!s.Config[x]&&s.Config.Base?' → gemensam':'')+'</option>'
+}).join('')}
+function moveDialog(){
+ let ts=(s.Torrents||[]).filter(t=>selected.has(t.HashString))
+ if(!ts.length)return toast('Markera först överföringar.')
+ if(ts.some(t=>t.Status!==0))return toast('Pausa alla valda och vänta tills de visar Pausad.')
+ let ids=ts.map(t=>t.HashString),sources={},targets={},routes={}
+ let body='<p>Kontrollera målen på <b>'+esc(s.Host)+'</b>. Transmission flyttar torrentens egna filer. Uppackade kopior följer inte med.</p>'
+ ts.forEach((t,i)=>{
+ let id=t.HashString;sources[id]=t.DownloadDir
+ body+='<div class="panel pad"><b class="name">'+esc(t.Name)+'</b><div class="path">Från '+esc(t.DownloadDir)+'</div><label>Flytta till<select id="pick'+i+'">'+options(fileKind(t.Name))+'</select></label><div class="path" id="to'+i+'"></div></div>'
+ })
+ dialog('Flytta markerade',body+'<small>Vänta på den nya sökvägen och kontrollera att flytten är klar innan du startar igen. Jobb som redan ligger rätt hoppas över.</small>','Flytta filer',async()=>{
+ if(ids.some(id=>!targets[id]||servicePath(targets[id])))throw Error('Ange rätt mappar i Inställningar först.')
+ if(await run('move',{IDs:ids,Routes:routes,Targets:targets,Sources:sources},'Flytt begärd. Kontrollera sökvägen innan du startar.')){selected.clear();draw()}
+ })
+ ids.forEach((id,i)=>{
+ let el=$('pick'+i)
+ el.onchange=()=>{routes[id]=el.value;targets[id]=destFor(el.value);$('to'+i).textContent=targets[id]||'Mapp saknas i Inställningar'}
+ el.onchange()
+ })
+}
 function draw(){
  if(!s)return
  if(tab==5)return discordInfo();if(tab==4)return renderLog();if(tab==3)return settings()
@@ -56,12 +91,14 @@ function draw(){
  if(!tab){
  let sum=k=>bytes(ts.reduce((a,t)=>a+t[k],0))+'/s'
  top=(s.Limited?'<div class="pill" style="margin-bottom:16px">Hastighetsgräns aktiv</div>':'')+(s.LimitError?'<p class="warn">'+esc(s.LimitError)+'</p>':'')+'<div class="rates">'+[['↓ Ned',sum('RateDownload')],['↑ Upp',sum('RateUpload')],['Laddar ned',ts.filter(t=>t.Status==4).length],['Delar',ts.filter(t=>t.Status==6).length]].map(([k,v])=>'<div><small>'+k+'</small><b>'+v+'</b></div>').join('')+'</div>'
+ let bad=ts.filter(t=>servicePath(t.DownloadDir))
+ if(bad.length||servicePath(s.IncompleteDir)||(!s.Config.Base&&servicePath(s.DefaultDir)))top+='<div class="panel pad warn"><b>Kontrollera servermapparna</b><p>'+(bad.length?bad.length+' överföringar har en Windows-tjänsteprofil som mål. Ställ in rätt mapp, pausa dem, markera och välj Flytta. ':'')+(servicePath(s.IncompleteDir)?'Ändra även mappen för pågående hämtningar i Transmission. ':'')+'</p><button class="small" onclick="go(3)">Servermappar</button></div>'
  let upgrades=s.Feeds.flatMap(f=>f.Items||[]).filter(x=>x.Status=='Granska'&&x.Warning?.includes('Högre upplösning')).length
  if(upgrades)top+='<div class="bar"><button class="warn" onclick="go(1);filter=\'review\';go(1,true)">'+upgrades+' förslag med högre upplösning · Granska</button></div>'
  for(let t of ts){if(!hit(t.Name)||filter&&({active:4,pause:0,seed:6}[filter]!=t.Status))continue
  let p=(100*t.PercentDone).toFixed(1),id=t.HashString
  rows+='<div class="row">'+check(id)+'<div class="fill"><b>'+esc(t.Name)+'</b><progress max="100" value="'+p+'"></progress><small>'+p+' % · '+bytes(t.TotalSize)+'　↓ '+bytes(t.RateDownload)+'/s　↑ '+bytes(t.RateUpload)+'/s</small><details><summary class="path">'+esc(t.DownloadDir)+'</summary>'+(t.Files||[]).map(f=>esc(f.Name)+' · '+bytes(f.Length)).join('<br>')+'</details><div class="warn">'+esc(t.ErrorString)+'</div></div><span class="pill '+(t.Status?'':'muted')+'">'+['Pausad','I kö','Verifierar','I kö','Laddar ned','I kö','Delar'][t.Status]+'</span><button class="small" onclick="run(\''+(t.Status?'stop':'start')+'\',{IDs:[\''+id+'\']})">'+(t.Status?'Pausa':'Starta')+'</button></div>'}
- rows||=empty(s.Error?'Väntar på Transmission':'Inga överföringar här',s.Error?'Öppna inställningarna för att ansluta.':'Lägg till en torrent eller välj från dina flöden.')
+ rows||=empty(s.Error?'Väntar på Transmission':'Inga överföringar här',s.Error?'Öppna inställningarna för att ansluta.':'Släpp en .torrent-fil här eller välj från dina flöden.')
  }else if(tab==1){
  for(let f of s.Feeds){if(filter=='review'?!f.Items?.some(x=>x.Status=='Granska'):filter&&filter!=f.ID)continue
  rows+='<div class="row" style="background:#edf3f7"><div class="fill"><b>'+esc(f.Name)+'</b> <span class="pill">'+(f.Paused?'Pausad':f.Auto?'Auto · '+esc(f.Include)+' '+(f.Rules?.length||0)+' serieregler':'Manuellt')+'</span><div class="sub">'+esc(f.Error||(f.Checked?'Senast kontrollerat '+new Date(f.Checked*1000).toLocaleString('sv-SE'):'Inte hämtat ännu'))+'</div></div><button class="small" onclick="feedDialog(\''+f.ID+'\')">Redigera</button></div>'
@@ -83,7 +120,7 @@ const box=(id,n,v)=>'<label><input id="'+id+'" type="checkbox" '+(v?'checked':''
 const val=id=>$(id).value.trim()
 function dialog(title,body,ok,fn){
  $('modal').innerHTML='<form><h2>'+title+'</h2>'+body+'<div class="warn" id="err"></div><div class="row bottom"><button type="button" onclick="$(\'modal\').close()">Avbryt</button><button class="primary">'+ok+'</button></div></form>'
- $('modal').firstChild.onsubmit=async e=>{e.preventDefault();e.submitter.disabled=true;try{await fn()}catch(x){$('err').textContent=x.message}finally{e.submitter.disabled=false}}
+ $('modal').firstChild.onsubmit=async e=>{e.preventDefault();if(!e.submitter)return;e.submitter.disabled=true;try{await fn()}catch(x){$('err').textContent=x.message}finally{e.submitter.disabled=false}}
  $('modal').showModal()
 }
 async function switchTo(p){if('Host'in p&&!p.Host)throw Error('Ange servernamn');let state=await api('state',{},p);seq++;peer=p;s=state;$('modal').close();go(0);load()}
@@ -91,19 +128,92 @@ function feedDialog(id){
  let f=s.Feeds.find(f=>f.ID==id)||{}
  dialog(id?'Redigera flöde':'Nytt flöde',field('fname','Namn',f.Name)+field('url','RSS eller Atom · HTTPS','','password',id?'Tomt behåller adressen':'https://…')+box('auto','Hämta nya träffar automatiskt',f.Auto)+field('inc','Alla ord måste finnas',f.Include,'text','Exempelserie 1080p')+field('exc','Uteslut om något ord finns',f.Exclude,'text','cam sample')+'<small>Grundregeln och varje serieregel är separata alternativ. Lämna grundregeln tom om bara serieregler ska gälla. Gäller nya länkar efter första hämtningen.</small><div id="rules"></div><button type="button" onclick="ruleRow()">＋ Serieregel</button>'+box('paused','Pausa flöde',f.Paused)+(id?'<button type="button" onclick="if(confirm(\'Ta bort flödet?\')){filter=\'\';run(\'delete\',{ID:\''+id+'\'})}">Ta bort</button>':''),'Spara',()=>run('feed',{Feed:{Rules:rules(),ID:id,Name:val('fname'),URL:val('url'),Auto:$('auto').checked,Include:val('inc'),Exclude:val('exc'),Paused:$('paused').checked}}));for(let r of f.Rules||[])ruleRow(r)
 }
-function addDialog(){
- dialog('Lägg till torrent',field('link','Magnetlänk eller HTTPS-adress')+'<label>Eller välj en .torrent-fil<input type="file" id="file" accept=".torrent"></label><label>Nedladdningsmapp på '+esc(s.Host)+'<select id="kind">'+options('Standard')+'</select></label><div class="path" id="dest"></div><p class="sub">Förslaget bygger på filnamnet eller länken. Kontrollera valet före start.</p>','Lägg till',async()=>{
- let file=$('file').files[0],Kind=val('kind')
- if(!file)return run('link',{Value:val('link'),Kind},'Skickad till Transmission')
- if(file.size>12*1024*1024)throw Error('Filen är större än 12 MiB')
- let reader=new FileReader();reader.onload=()=>run('file',{Value:reader.result.split(',')[1],Kind},'Skickad till Transmission');reader.readAsDataURL(file)
- })
- function show(){$('dest').textContent=s.Config[val('kind')]||'Transmissions standardmapp'}
- $('kind').onchange=show;show()
- $('link').oninput=$('file').onchange=()=>{
- let n=$('file').files[0]?.name||val('link');try{let u=new URL(n);n=u.searchParams.get('dn')||decodeURIComponent(u.pathname)}catch{}
- $('kind').value=/(^|[^a-z0-9])(s\d{1,3}(e\d{1,4})?|\d{1,2}x\d\d|(?:season|säsong)[ ._-]*\d+)([^a-z0-9]|$)/i.test(n)?'TV':/(^|\D)(19|20)\d\d(\D|$)/.test(n)?'Film':'Standard';show()}
+let incoming=[],checking=false,addingFile=false
+function fileKind(name){
+ return /(^|[^a-z0-9])(s\d{1,3}(e\d{1,4})?|\d{1,2}x\d\d|(?:season|säsong)[ ._-]*\d+)([^a-z0-9]|$)/i.test(name)?'TV':/(^|\D)(19|20)\d\d(\D|$)/.test(name)?'Film':'Standard'
 }
+function asBase64(f){
+ return new Promise((resolve,reject)=>{
+ let reader=new FileReader()
+ reader.onerror=()=>reject(Error('Kunde inte läsa filen.'))
+ reader.onload=()=>resolve(reader.result.split(',')[1])
+ reader.readAsDataURL(f)
+ })
+}
+function addDialog(item=null){
+ const target={...peer},host=s.Host,paths={...s.Config},standard=s.DefaultDir
+ let chosen=item
+ const session=(s.Here?'Lokalt':'Fjärrsession')+' · '+esc(host)
+ dialog('Lägg till torrent','<div class="pill" id="importTarget">'+session+'</div><label class="picker" id="picker"><b id="chosen">Släpp en .torrent-fil här</b><span>eller klicka för att välja fil</span><input type="file" id="file" accept=".torrent" aria-label="Välj torrentfil"></label><div id="linkrow">'+field('link','Magnetlänk eller HTTPS-adress')+'</div><label>Nedladdningsmapp på '+esc(host)+'<select id="kind">'+options('Standard')+'</select></label><div class="path" id="dest"></div><div id="pending" class="sub"></div>','Lägg till',async()=>{
+ if(addingFile)return
+ const Kind=val('kind'),file=chosen,link=val('link')
+ const Expected=destFor(Kind,paths,standard);if(!Expected||servicePath(Expected))throw Error('Ange en giltig mapp i Inställningar → Servermappar först.');if(!file&&!link)throw Error('Välj en torrentfil eller ange en länk.')
+ if(file?.Problem)throw Error(file.Problem)
+ const controls=[...$('modal').querySelectorAll('input,button,select')]
+ addingFile=true;controls.forEach(x=>x.disabled=true)
+ try{
+ $('err').textContent=''
+ let Value=file?(file.Value||await asBase64(file.file)):link
+ await api(file?'file':'link',{Value,Kind,Expected},target)
+ $('modal').close();toast('Skickad till '+host)
+ await load()
+ }finally{addingFile=false;controls.forEach(x=>x.disabled=false);nextImport()}
+ })
+ const show=()=>{let p=destFor(val('kind'),paths,standard);$('dest').textContent=(!p?'Mapp saknas · välj under Inställningar → Servermappar':servicePath(p)?'Spärrad tjänsteprofil · '+p:p);$('dest').className='path '+(!p||servicePath(p)?'warn':'')}
+ function selectItem(a){
+ chosen=a
+ $('err').textContent=a.Problem||''
+ $('chosen').textContent=a.Name||'Välj en annan fil'
+ $('linkrow').hidden=true
+ $('kind').value=fileKind(a.Name||'');show()
+ }
+ $('file').onchange=()=>{let file=$('file').files[0];if(file)selectItem(fileItem(file))}
+ $('kind').onchange=show
+ $('link').oninput=()=>{let n=val('link');try{let u=new URL(n);n=u.searchParams.get('dn')||decodeURIComponent(u.pathname)}catch{}$('kind').value=fileKind(n);show()}
+ if(item)selectItem(item);else show()
+ showPending()
+}
+function fileItem(file){
+ const Problem=!/\.torrent$/i.test(file.name)?'Välj en .torrent-fil.':file.size>12*1024*1024?'Filen är större än 12 MiB.':!file.size?'Filen är tom.':''
+ return {Name:file.name,file,Problem}
+}
+function showPending(){if($('modal').open&&$('pending'))$('pending').textContent=incoming.length?incoming.length+' till i kö · granskas en i taget':''}
+function nextImport(){
+ if(!s||!incoming.length||addingFile||$('modal').open)return
+ addDialog(incoming.shift())
+}
+$('modal').addEventListener('close',nextImport)
+$('modal').addEventListener('cancel',e=>{if(addingFile)e.preventDefault()})
+function receiveFiles(list){
+ if($('modal').open&&$('picker')&&!addingFile&&!$('linkrow').hidden&&!val('link'))$('modal').close()
+ incoming.push(...list);showPending();nextImport()
+}
+function fileDrag(e){return Array.from(e.dataTransfer?.types||[]).includes('Files')}
+function dragOn(e){
+ if(!fileDrag(e))return
+ e.preventDefault();e.dataTransfer.dropEffect='copy';document.body.classList.add('dragging')
+}
+function dragOff(){document.body.classList.remove('dragging')}
+window.addEventListener('dragenter',dragOn)
+window.addEventListener('dragover',dragOn)
+window.addEventListener('dragleave',e=>{if(!e.relatedTarget)dragOff()})
+window.addEventListener('blur',dragOff)
+window.addEventListener('drop',e=>{
+ e.preventDefault();dragOff()
+ const files=Array.from(e.dataTransfer.files)
+ if(!files.length)return
+ receiveFiles(files.map(fileItem))
+})
+async function pickUp(){
+ if(checking||document.hidden||!s||incoming.length>=5)return
+ checking=true
+ try{
+ let item=await api('pickup',{Enable:true},{})
+ if(item.Name||item.Problem)receiveFiles([item])
+ nextImport()
+ }catch{}finally{checking=false}
+}
+document.addEventListener('visibilitychange',pickUp)
 async function disableRemote(){
  if(!confirm('Stäng av fjärrstyrning på '+s.Host+'? Alla fjärrsessioner kopplas från. Du måste återaktivera lokalt.'))return
  try{await api('remote',{Enable:false});if(!s.Here){await switchTo({});toast('Fjärrsessionen avslutades. Du styr nu den här datorn.')}else load(true)}catch(e){toast(e.message)}
@@ -117,9 +227,9 @@ async function browse(id,dir=''){
 }
 function settings(){
  let c=s.Config
- $('content').innerHTML='<form id="settings"><div class="panel pad"><h2>Transmission · '+esc(s.Host)+'</h2><small>Aktivera fjärråtkomst i Transmission på samma dator som servern. RPC ansluter via 127.0.0.1.</small><div class="grid">'+field('port','RPC-port',c.Port,'number')+field('interval','Flöden · minuter',c.Interval,'number')+field('user','Användare',c.User)+field('password','Lösenord','','password','Tomt behåller sparat lösenord')+'</div></div><div class="panel pad"><h2>Servermappar</h2><small>Tomma fält använder Transmissions standardmapp. TV prioriteras före årtal i titeln.</small><div class="grid">'+field('tv','TV-serier',c.TV,'text','D:\\TV')+field('film','Film',c.Film,'text','D:\\Film')+'</div>'+box('unpack','Packa upp nya färdiga nedladdningar',c.Unpack)+'<div class="grid">'+field('output','Alternativ uppackningsmapp',c.Output,'text','Tomt = bredvid varje arkiv')+field('delay','Fördröjning · sekunder',c.Delay,'number')+'</div><small>Lämna mappen tom för att packa upp bredvid arkivet. ZIP ingår. '+(s.Seven?'7-Zip hittades.':'Installera 7-Zip för RAR och 7z.')+' Plex-kontrollen varnar bara och ändrar inga original.</small></div>'+advanced(c)+'<div class="bar"><button class="primary">Spara inställningar</button></div></form>'+'<div class="panel pad"><h2>Fjärrstyrning</h2><p>Öppnar TCP 9285 på servern. Begränsa åtkomst till privat nät eller VPN. Koden ger full kontroll. Stäng av och aktivera igen för att byta kod.</p>'+(s.Remote?'<button onclick="disableRemote()">Stäng av</button> <button onclick="navigator.clipboard.writeText(s.Pair).then(()=>toast(\'Koden kopierad\'))">Kopiera kod</button>':'<button onclick="run(\'remote\',{Enable:true})">Aktivera fjärrstyrning</button>')+'</div>'
- for(let id of ['tv','film','output']){let b=document.createElement('button');b.type='button';b.className='link';b.textContent='Bläddra på servern';b.onclick=e=>{e.preventDefault();browse(id)};$(id).after(b)}
- $('settings').onsubmit=e=>{e.preventDefault();run('config',{Config:{...advancedValues(),Port:+val('port'),Interval:+val('interval'),Delay:+val('delay'),User:val('user'),Password:$('password').value,Unpack:$('unpack').checked,Output:val('output'),TV:val('tv'),Film:val('film')}},'Inställningarna sparades')}
+ $('content').innerHTML='<form id="settings"><div class="panel pad"><h2>Transmission · '+esc(s.Host)+'</h2><small>Aktivera fjärråtkomst i Transmission på samma dator som servern. RPC ansluter via 127.0.0.1.</small><div class="grid">'+field('port','RPC-port',c.Port,'number')+field('interval','Flöden · minuter',c.Interval,'number')+field('user','Användare',c.User)+field('password','Lösenord','','password','Tomt behåller sparat lösenord')+'</div></div><div class="panel pad"><h2>Servermappar</h2><small>Film och TV använder sin egen mapp eller den gemensamma. Standard använder den gemensamma mappen om du har angett en.</small><p class="path">Transmission · '+esc(s.DefaultDir||'Okänd standardmapp')+'<br>Pågående hämtningar · '+esc(s.IncompleteDir||'Ingen separat mapp rapporterad')+'</p>'+field('base','Gemensam nedladdningsmapp',c.Base)+'<div class="grid">'+field('tv','TV-serier',c.TV,'text','D:\\TV')+field('film','Film',c.Film,'text','D:\\Film')+'</div>'+box('unpack','Packa upp nya färdiga nedladdningar',c.Unpack)+'<div class="grid">'+field('output','Alternativ uppackningsmapp',c.Output,'text','Tomt = bredvid varje arkiv')+field('delay','Fördröjning · sekunder',c.Delay,'number')+'</div><small>Lämna mappen tom för att packa upp bredvid arkivet. ZIP ingår. '+(s.Seven?'7-Zip hittades.':'Installera 7-Zip för RAR och 7z.')+' Plex-kontrollen varnar bara och ändrar inga original.</small></div>'+advanced(c)+'<div class="bar"><button class="primary">Spara inställningar</button></div></form>'+'<div class="panel pad"><h2>Fjärrstyrning</h2><p>Öppnar TCP 9285 på servern. Begränsa åtkomst till privat nät eller VPN. Koden ger full kontroll. Stäng av och aktivera igen för att byta kod.</p>'+(s.Remote?'<button onclick="disableRemote()">Stäng av</button> <button onclick="navigator.clipboard.writeText(s.Pair).then(()=>toast(\'Koden kopierad\'))">Kopiera kod</button>':'<button onclick="run(\'remote\',{Enable:true})">Aktivera fjärrstyrning</button>')+'</div>'
+ for(let id of ['base','tv','film','output']){let b=document.createElement('button');b.type='button';b.className='link';b.textContent='Bläddra på servern';b.onclick=e=>{e.preventDefault();browse(id)};$(id).after(b)}
+ $('settings').onsubmit=e=>{e.preventDefault();run('config',{Config:{...advancedValues(),Port:+val('port'),Interval:+val('interval'),Delay:+val('delay'),User:val('user'),Password:$('password').value,Unpack:$('unpack').checked,Output:val('output'),Base:val('base'),TV:val('tv'),Film:val('film')}},'Inställningarna sparades')}
 }
 function ruleRow(r={}){
  let el=document.createElement('div')
@@ -159,7 +269,7 @@ async function boot(){
  if(prefs.Last){peer={Profile:prefs.Last};$('session').textContent='Ansluter · '+prefs.Last}
  await load(true)
  }catch(e){$('notice').textContent=e.message+' · Starta Sund.exe från det konto som installerade tjänsten.';return}
- setInterval(()=>{if(!loading)load(!s)},4000)
+ pickUp();setInterval(pickUp,900);setInterval(()=>{if(!loading)load(!s)},4000)
 }
 function eventLog(){
  $('tools').innerHTML='<div class="row"><input id="query" placeholder="Sök i loggen"><select id="area"><option value="">Alla händelser</option>'+[...new Set((s.Events||[]).map(x=>x.Area))].map(a=>'<option>'+esc(a)+'</option>').join('')+'</select></div><small>Senaste 500 händelser</small>'

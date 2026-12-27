@@ -25,9 +25,26 @@ jobs:
           name: Sund-Windows
           path: sund/dist/*
           if-no-files-found: error
+  windows:
+    if: github.event_name != 'pull_request'
+    runs-on: windows-latest
+    needs: build
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@v4
+        with:
+          name: Sund-Windows
+          path: sund/dist
+      - run: python windows-smoke.py
+        env:
+          SUND_RUNNER: ${{ runner.environment }}
+        working-directory: sund
   release:
     if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request' && github.repository == 'lerutis/chatgpt-test'
-    needs: build
+    needs: [build, windows]
     runs-on: ubuntu-latest
     permissions:
       contents: write
@@ -37,7 +54,7 @@ jobs:
         with:
           name: Sund-Windows
           path: dist
-      - name: Publicera Sund med Discord
+      - name: Publicera Sund med filimport
         env:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
@@ -45,6 +62,6 @@ jobs:
           set -euo pipefail
           cd dist
           sha256sum -c SHA256SUMS.txt
-          if ! gh release view sund-v0.4.0 >/dev/null 2>&1; then
-            gh release create sund-v0.4.0 Sund-0.4-Windows-x64.zip SHA256SUMS.txt --target "$GITHUB_SHA" --prerelease --title "Sund 0.4.0 · Windows x64" --notes "Osignerad testversion. Hämta Sund-0.4-Windows-x64.zip under Assets. Transmission 4.x krävs på servern. Se DISCORD.md och LAS-MIG.txt före installation."
+          if ! gh release view sund-v0.5.0 >/dev/null 2>&1; then
+            gh release create sund-v0.5.0 Sund-0.5-Windows-x64.zip SHA256SUMS.txt --target "$GITHUB_SHA" --prerelease --title "Sund 0.5.0 · Windows x64" --notes "Osignerad testversion. Hämta Sund-0.5-Windows-x64.zip under Assets. Transmission 4.x krävs på servern. Se DISCORD.md och LAS-MIG.txt före installation."
           fi

@@ -1,7 +1,9 @@
 package main
 
 import (
+	"errors"
 	"golang.org/x/sys/windows"
+	"golang.org/x/sys/windows/registry"
 	"golang.org/x/sys/windows/svc"
 	"os"
 	"path/filepath"
@@ -67,4 +69,51 @@ func serviceStart() {
 	if e := svc.Run("Sund", serviceHandler{}); e != nil {
 		panic(e)
 	}
+}
+
+func reportOpenError(err error) {
+	body, _ := windows.UTF16PtrFromString(err.Error())
+	title, _ := windows.UTF16PtrFromString("Sund")
+	windows.MessageBox(0, body, title, windows.MB_OK|windows.MB_ICONERROR)
+}
+
+// Register only a per-user Open With candidate. Windows owns the default.
+func registerOpen(remove bool) error {
+	exe, err := os.Executable()
+	if err != nil {
+		return err
+	}
+	const prog = "Sund.Torrent"
+	const root = `Software\Classes\`
+	const list = root + `.torrent\OpenWithProgids`
+	const app = root + prog
+	if remove {
+		k, e := registry.OpenKey(registry.CURRENT_USER, list, registry.SET_VALUE)
+		if e == nil {
+			e = k.DeleteValue(prog)
+			k.Close()
+		}
+		if e != nil && !errors.Is(e, registry.ErrNotExist) {
+			return e
+		}
+		for _, path := range []string{app + `\shell\open\command`, app + `\shell\open`, app + `\shell`, app} {
+			if e = registry.DeleteKey(registry.CURRENT_USER, path); e != nil && !errors.Is(e, registry.ErrNotExist) {
+				return e
+			}
+		}
+	} else {
+		for _, item := range [][3]string{{app, "", "Sund Torrent"}, {app + `\shell\open\command`, "", `"` + exe + `" "%1"`}, {list, prog, ""}} {
+			k, _, e := registry.CreateKey(registry.CURRENT_USER, item[0], registry.SET_VALUE)
+			if e != nil {
+				return e
+			}
+			e = k.SetStringValue(item[1], item[2])
+			k.Close()
+			if e != nil {
+				return e
+			}
+		}
+	}
+	windows.NewLazySystemDLL("shell32.dll").NewProc("SHChangeNotify").Call(0x08000000, 0, 0, 0)
+	return nil
 }

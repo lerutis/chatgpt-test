@@ -1,6 +1,6 @@
 # Filmbeställningar i Discord
 
-Sund 0.4 använder en vanlig textkanal som filmkö. Alla som kan skriva i den kan beställa film. Alla som kan läsa kan se förslag, titlar och eventuella träffar i Plex. Välj en privat kanal, exempelvis **#filmönskemål**, och ge bara betrodda personer åtkomst.
+Sund använder en vanlig textkanal som filmkö. Alla som kan skriva i den kan beställa film. Alla som kan läsa kan se förslag, titlar och eventuella träffar i Plex. Välj en privat kanal, exempelvis **#filmönskemål**, och ge bara betrodda personer åtkomst.
 
 ## Så fungerar det
 
@@ -19,7 +19,7 @@ Sund tillåter en sökning per person var femte sekund. Direktmeddelanden, tråd
 - Vill du att alla hämtningar ska kräva godkännande? Lämna automatisk hämtning avstängd. Befintliga RSS-regler fungerar oberoende av Discord och kan själva starta nedladdningar.
 - Använd helst filmflöden. RSS eller Atom behöver innehålla en direktlänk till en torrentfil eller magnet. En länk som leder till en inloggningssida eller presentationssida räcker inte. Sund läser inga cookies från webbläsaren.
 - Varje kontroll läser högst 250 poster. Sund sparar upp till 2 000 aktuella och tidigare kandidater per flöde lokalt. Arkivet byggs från första hämtningen i 0.4. Sökningen omfattar bara poster som Sund har sett. Länkar kan upphöra att fungera.
-- Kända TV-avsnitt filtreras bort. Kontrollera poster med osäker typ. En bekräftad titel hanteras som film. Välj mappen under **Inställningar → Film**. Om den är tom används Transmissions standardmapp.
+- Kända TV-avsnitt filtreras bort. Kontrollera poster med osäker typ. En bekräftad titel hanteras som film. Välj mappen under **Inställningar → Film**. Om den är tom används den gemensamma mappen. Om båda är tomma stoppas beställningen.
 - Testa via **Discord → Prova en filmsökning** innan du ansluter boten. Provsökningen skriver inget i kanalen.
 
 ## Skapa boten en gång
