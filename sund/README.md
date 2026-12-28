@@ -2,7 +2,14 @@
 
 Svensk Windows-klient för Transmission 4.x med RSS, automatisk uppackning och valfri Plex-koppling. Samma program styr en lokal dator eller en fjärrserver.
 
-> **Säkerhetsvarning för 0.10** Windows har rapporterat en trojan i Sund.exe. Orsaken utreds. Ladda inte ned eller kör versionen. Behåll filen i karantän och lägg inte till undantag. [Installationsguide](LAS-MIG.txt) · [Versionshistorik](CHANGELOG.md)
+## Nedladdningar för Windows x64
+
+> [!WARNING]
+> **Sund 0.10 är under utredning.** Windows har rapporterat en trojan i Sund.exe. [Kontrollbygget på GitHub](https://github.com/lerutis/chatgpt-test/actions/runs/52266289169) gav samma EXE-fil och Defender hittade inga hot där. Orsaken till larmet är fortfarande okänd. Avvakta med att köra 0.10 och behåll flaggade filer i karantän.
+
+- [Sund 0.9 för Windows x64 – ZIP](https://github.com/lerutis/chatgpt-test/raw/refs/heads/main/sund/downloads/Sund-0.9-Windows-x64.zip) · föregående testversion
+- [Sund 0.10 för Windows x64 – ZIP](https://github.com/lerutis/chatgpt-test/raw/refs/heads/main/sund/downloads/Sund-0.10-Windows-x64.zip) · under utredning
+- [Alla versioner](downloads/) · [SHA-256](downloads/SHA256SUMS.txt) · [Installationsguide](LAS-MIG.txt) · [Versionshistorik](CHANGELOG.md)
 
 ## Nytt i 0.10
 
