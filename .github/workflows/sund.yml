@@ -20,6 +20,20 @@ jobs:
           go-version-file: sund/src/go.mod
           cache-dependency-path: sund/src/go.sum
       - run: bash sund/build.sh
+      - name: Verify the reported 0.10 executable against the source build
+        shell: bash
+        run: |
+          set -euo pipefail
+          cd sund
+          reported=downloads/Sund-0.10-Windows-x64.zip
+          rebuilt=dist/Sund-0.10-Windows-x64.zip
+          if [[ ! -f "$rebuilt" ]]; then exit 0; fi
+          echo "05481834ba2e14c88fff3402957c1a396716a105270653b7a21787e39edec284  $reported" | sha256sum -c -
+          for zip in "$reported" "$rebuilt"; do
+            hash=$(unzip -p "$zip" Sund.exe | sha256sum | cut -d' ' -f1)
+            echo "$zip Sund.exe SHA256=$hash"
+            test "$hash" = a1676d2f9916e51461920d183e4f2c5fd92cb0cb9329edd98308fb875640d5dc
+          done
       - uses: actions/upload-artifact@v4
         with:
           name: Sund-Windows
@@ -38,7 +52,33 @@ jobs:
         with:
           name: Sund-Windows
           path: sund/dist
-      - run: python windows-smoke.py
+      - name: Check Microsoft Defender before execution
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $status = Get-MpComputerStatus
+          $status | Select-Object AntivirusEnabled, AMServiceEnabled, AntivirusSignatureVersion, AntivirusSignatureLastUpdated
+          if (!$status.AntivirusEnabled -or !$status.AMServiceEnabled) {
+            throw 'Defender unavailable. No antivirus verdict.'
+          }
+          Update-MpSignature
+          $dir = Join-Path $env:RUNNER_TEMP 'sund-review'
+          $archive = Get-Item sund/dist/*.zip
+          Expand-Archive $archive.FullName -DestinationPath $dir
+          $exe = Join-Path $dir 'Sund.exe'
+          $expected = 'a1676d2f9916e51461920d183e4f2c5fd92cb0cb9329edd98308fb875640d5dc'
+          if ($archive.Name -ne "Sund-0.10-Windows-x64.zip") { $expected = (Get-FileHash $exe).Hash }
+          if ((Get-FileHash $exe).Hash -ne $expected) { throw "Unexpected executable" }
+          Start-MpScan -ScanType CustomScan -ScanPath $dir
+          $alerts = @(Get-MpThreatDetection | Where-Object { $_.Resources -like "*$dir*" })
+          if ($alerts.Count) {
+            Get-MpThreat | Select-Object ThreatName, ThreatID, IsActive
+            throw 'Defender detection during review'
+          }
+          if ((Get-FileHash $exe).Hash -ne $expected) { throw 'File missing or changed' }
+      # Hold 0.10 until the reported detection has been reviewed.
+      - if: hashFiles('sund/dist/Sund-0.10-Windows-x64.zip') == ''
+        run: python windows-smoke.py
         env:
           SUND_RUNNER: ${{ runner.environment }}
         working-directory: sund
@@ -62,6 +102,7 @@ jobs:
           set -euo pipefail
           cd dist
           sha256sum -c SHA256SUMS.txt
+          if test -f Sund-0.10-Windows-x64.zip; then echo "0.10 on hold"; exit 0; fi
           if ! gh release view sund-v0.10.0 >/dev/null 2>&1; then
             gh release create sund-v0.10.0 Sund-0.10-Windows-x64.zip SHA256SUMS.txt --target "$GITHUB_SHA" --prerelease --title "Sund 0.10.0 · Windows x64" --notes "Osignerad testversion. Hämta Sund-0.10-Windows-x64.zip under Assets. Transmission 4.x krävs på servern. Se DISCORD.md och LAS-MIG.txt före installation."
           fi

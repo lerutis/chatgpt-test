@@ -2,7 +2,7 @@
 
 Svensk Windows-klient för Transmission 4.x med RSS, automatisk uppackning och valfri Plex-koppling. Samma program styr en lokal dator eller en fjärrserver.
 
-**[Hämta Sund för Windows x64](https://github.com/lerutis/chatgpt-test/raw/refs/heads/main/sund/downloads/Sund-0.10-Windows-x64.zip)** · [Installationsguide](LAS-MIG.txt) · [Versionshistorik](CHANGELOG.md)
+> **Säkerhetsvarning för 0.10** Windows har rapporterat en trojan i Sund.exe. Orsaken utreds. Ladda inte ned eller kör versionen. Behåll filen i karantän och lägg inte till undantag. [Installationsguide](LAS-MIG.txt) · [Versionshistorik](CHANGELOG.md)
 
 ## Nytt i 0.10
 
