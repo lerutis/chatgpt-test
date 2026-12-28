@@ -60,6 +60,7 @@ type Job struct {
 	Issues            []string
 }
 type Data struct {
+	Mobile                    MobileConfig
 	Sites                     map[int]bool
 	Catalog                   CatalogConfig
 	Discord                   DiscordSettings

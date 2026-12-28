@@ -31,7 +31,7 @@ body.dragging #fileDrop{display:flex}
 #results{margin-top:18px}#results b{overflow-wrap:anywhere}
 #siteList .row{gap:12px;padding:22px 18px}#siteList .fill{min-width:195px}#siteList small{display:block;margin-top:6px;color:#42596b}#siteList button{font-size:13px}#setup summary{font-weight:400;font-size:12px;color:#567180}aside{overflow:auto}
 </style>
-<aside><b class="brand"><svg viewBox="0 0 28 28" style="stroke:#102839;stroke-width:3"><path d="M4 12 Q9 5 14 11 T24 10 M4 19 Q9 12 14 18 T24 17"/></svg>Sund</b><div class="cap">Bibliotek</div><div id="nav" style="display:contents"></div><div class="fill"></div><button id="session" onclick="sessionDialog()"></button><small style="padding:6px 12px">Sund 0.9 · Transmission</small></aside>
+<aside><b class="brand"><svg viewBox="0 0 28 28" style="stroke:#102839;stroke-width:3"><path d="M4 12 Q9 5 14 11 T24 10 M4 19 Q9 12 14 18 T24 17"/></svg>Sund</b><div class="cap">Bibliotek</div><div id="nav" style="display:contents"></div><div class="fill"></div><button id="session" onclick="sessionDialog()"></button><small style="padding:6px 12px">Sund 0.10 · Transmission</small></aside>
 <div id="fileDrop"><b>Släpp för att lägga till</b><small>Välj mapp och bekräfta i nästa steg</small></div><main><header><h1 id="heading"></h1><div id="actions" class="row"></div></header><div class="warn" id="notice" onclick="if(s)go(3);else sessionDialog()"></div><div id="tools" class="bar"></div><div id="content"></div></main><dialog id="modal"></dialog><div id="toast" hidden></div>
 <script>
 if(location.hash.length===44){sessionStorage.setItem('sundKey',location.hash.slice(1));history.replaceState(null,'','/')}
@@ -41,7 +41,7 @@ const paths=['M4 7h15l-4-4M20 17H5l4 4','M4 4a16 16 0 0 1 16 16M4 11a9 9 0 0 1 9
 paths.push('M17 10a7 7 0 1 1-14 0 7 7 0 1 1 14 0M15 15l6 6')
 paths.push('M22 12a10 10 0 1 1-20 0 10 10 0 1 1 20 0M2 12h20M12 2Q4 12 12 22Q20 12 12 2')
 const icon=i=>'<svg viewBox="0 0 24 24"><path d="'+paths[i]+'"/></svg>',titles=['Överföringar','RSS-flöden','Uppackning & Plex','Inställningar','Aktivitetslogg','Discord','Sök','Sajter']
-let loading=false,tab=0,s,selected=new Set(),routes={},filter='',search='',peer={},timer,seq=0
+let loading=false,tab=0,s,selected=new Set(),routes={},rssPaths={},filter='',search='',peer={},timer,seq=0
 function toast(t){clearTimeout(timer);$('toast').hidden=false;$('toast').textContent=t;timer=setTimeout(()=>$('toast').hidden=true,5500)}
 async function api(Action,data={},target=peer){let r=await fetch('/api',{method:'POST',headers:{'X-Sund':'__KEY__'},body:JSON.stringify({Action,...data,...target})});if(!r.ok)throw Error(await r.text());return r.json()}
 async function run(a,d={},msg=''){try{await api(a,d);if(a==='config')resetLive();$('modal').close();if(msg)toast(msg);await load(true);return true}catch(e){if($('modal').open)$('err').textContent=e.message;else toast(e.message);return false}}
@@ -191,7 +191,7 @@ async function load(force=false){
   if(n!==seq)return
   if(latest&&v.Live&&(!tab||pending.size)){v.Torrents=mergeDetails(latest,v.Torrents);v.Error=s.Error}
   s=v
-  $('session').innerHTML=icon(4)+'<div><small>'+(s.Here?'Lokalt':'Fjärrsession')+' · Byt</small><b>'+esc(s.Host)+'</b><small>'+(s.Service?'Windows-tjänst':'')+'</small></div>'
+  $('session').innerHTML=icon(4)+'<div><small>'+(s.Here?'Lokalt':'Fjärrsession')+' · Byt session</small><b>'+esc(s.Host)+'</b><small>'+(s.Service?'Windows-tjänst':'')+'</small></div>'
   if(!retry)$('notice').textContent=s.Error||s.ServerError||''
   if(force)go(tab,true)
   else if(!tab||tab!=3&&!$('modal').open&&!document.querySelector('details[open]')&&!document.activeElement.matches('select'))draw()
@@ -206,7 +206,7 @@ function reviewBadge(){
  b.title=entries.length+' för godkännande · '+better+' med högre upplösning'
 }
 function go(i,keep=false){
- if(!s)return;if(i===0&&tab!==0)latest=null;if(!keep){selected.clear();routes={};filter=search=''}tab=i;nextLive()
+ if(!s)return;if(i===0&&tab!==0)latest=null;if(!keep){selected.clear();routes={};rssPaths={};filter=search=''}tab=i;nextLive()
  $('nav').innerHTML=titles.map((t,j)=>'<button class="'+(i==j?'active':'')+'" onclick="go('+j+')">'+icon(j)+t+'</button>').join('')
  reviewBadge();$('heading').textContent=titles[i];$('actions').innerHTML=['<button class="primary" onclick="addDialog()">＋ Lägg till</button>','<button onclick="run(\'refresh\',{},\'Uppdaterar flöden…\')">Uppdatera</button><button class="primary" onclick="feedDialog()">＋ Nytt flöde</button>','','','',''][i]
  if(i==7)return sitePage();if(i==6)return searchPage();if(i==5)return discordPage();if(i==4)return eventLog()
@@ -232,7 +232,7 @@ async function bulk(a){
  if(items.some(x=>x.Warning?.includes('dubblett')||x.Warning?.includes('upplösning'))&&!confirm('Hämta även markerade dubbletter som separata överföringar?'))return
  }
  if(a=='remove'&&!confirm('Ta bort från Transmission och behålla filerna?'))return;const ids=[...selected],original=tab
- if(await (a==='select'?run(a,{IDs:ids,Routes:routes}):control(a,{IDs:ids}))&&tab===original){
+ if(await (a==='select'?run(a,{IDs:ids,Routes:routes,Targets:rssPaths}):control(a,{IDs:ids}))&&tab===original){
   if(a!=='stop')for(const id of ids)selected.delete(id)
   draw()
  }}
@@ -244,7 +244,57 @@ function destFor(k,paths=s.Config,standard=s.DefaultDir){return paths[k]||paths.
 function options(k){return ['Standard','TV','Film'].map(x=>{
  let p=destFor(x)
  return '<option '+(x==k?'selected':'')+' value="'+x+'" title="'+esc(p)+'">'+x+(!p?' · saknas':servicePath(p)?' · spärrad':!s.Config[x]&&s.Config.Base?' → gemensam':'')+'</option>'
-}).join('')}
+ }).join('')+'<option value="Annan" '+(k==='Annan'?'selected':'')+'>Annan mapp…</option>'}
+async function pickFolder(input){
+ const pop=document.createElement('dialog')
+ pop.innerHTML='<div class="pad"><h2>Välj mapp på '+esc(s.Host)+'</h2><p class="path"></p><div style="max-height:45vh;overflow:auto"></div><p class="warn"></p><footer class="bar"><button>Avbryt</button><button class="primary" disabled>Välj denna mapp</button></footer></div>'
+ document.body.append(pop)
+ const [back,ok]=pop.querySelectorAll('button'),list=pop.querySelector('div div'),err=pop.querySelector('.warn')
+ back.onclick=()=>pop.close();pop.onclose=()=>pop.remove();pop.showModal()
+ async function openDir(dir){
+  err.textContent='Läser…';list.inert=true;ok.disabled=true
+  try{
+   const r=await api('folders',{Value:dir})
+   pop.querySelector('p').textContent=r.Dir||'Enheter'
+   list.replaceChildren();list.scrollTop=0;err.textContent=''
+   for(const p of (dir?[r.Parent,...r.Paths]:r.Paths)){
+    const b=document.createElement('button');b.className='wide';b.style.textAlign='left'
+    b.textContent=dir&&p===r.Parent?'↑ Upp en nivå':p
+    b.onclick=()=>openDir(p);list.append(b)
+   }
+   ok.disabled=!r.Dir
+   ok.onclick=()=>{input.value=r.Dir;input.dispatchEvent(new Event('input'));pop.close()}
+  }catch(e){err.textContent=e.message}finally{list.inert=false}
+ }
+ await openDir('')
+}
+function customInput(out,value='',change=()=>{}){
+ out.className='path'
+ out.innerHTML='<div class="bar"><input class="fill" style="min-width:0" aria-label="Annan mapp på servern" placeholder="Fullständig sökväg på servern"><button type="button">Bläddra…</button></div><small>Befintlig mapp på '+esc(s.Host)+' · bara för detta val</small>'
+ const input=out.querySelector('input')
+ input.value=value;input.oninput=()=>change(input.value.trim())
+ out.querySelector('button').onclick=()=>pickFolder(input)
+ return input
+}
+function showTarget(k,out,paths=s.Config,standard=s.DefaultDir,change=()=>{}){
+ if(k==='Annan'){
+  change(out.dataset.other||'')
+  customInput(out,out.dataset.other,v=>{out.dataset.other=v;change(v)})
+  return
+ }
+ const p=destFor(k,paths,standard);change(p)
+ out.textContent=!p?'Mapp saknas · välj Annan mapp eller ändra Inställningar':servicePath(p)?'Spärrad tjänsteprofil · '+p:p
+ out.className='path '+(!p||servicePath(p)?'warn':'')
+}
+function rssTarget(el,id){
+ if(el.value!=='Annan'){routes[id]=el.value;delete rssPaths[id];el.title='';return}
+ dialog('Annan mapp','<div id="rssDir"></div>','Välj mapp',()=>{
+  if(!input.value.trim()||servicePath(input.value))throw Error('Ange en giltig servermapp.')
+  routes[id]='Annan';rssPaths[id]=input.value.trim();$('modal').close()
+ })
+ const input=customInput($('rssDir'),rssPaths[id])
+ $('modal').addEventListener('close',()=>{if(tab===1)draw()},{once:true})
+}
 function moveDialog(){
  let ts=(s.Torrents||[]).filter(t=>selected.has(t.HashString))
  if(!ts.length)return toast('Markera först överföringar.')
@@ -262,7 +312,7 @@ function moveDialog(){
  })
  ids.forEach((id,i)=>{
  let el=$('pick'+i)
- el.onchange=()=>{routes[id]=el.value;targets[id]=destFor(el.value);$('to'+i).textContent=targets[id]||'Mapp saknas i Inställningar'}
+ el.onchange=()=>{routes[id]=el.value;showTarget(el.value,$('to'+i),s.Config,s.DefaultDir,v=>targets[id]=v)}
  el.onchange()
  })
 }
@@ -282,7 +332,7 @@ function draw(){
  for(let f of s.Feeds){if(filter=='review'?!f.Items?.some(x=>x.Status=='Granska'):filter&&filter!=f.ID)continue
  rows+='<div class="row" style="background:#edf3f7"><div class="fill"><b>'+esc(f.Name)+'</b> <span class="pill">'+(f.Paused?'Pausad':f.Auto?'Auto · '+esc(f.Include)+' '+(f.Rules?.length||0)+' serieregler':'Manuellt')+'</span><div class="sub">'+esc(f.Error||(f.Checked?'Senast kontrollerat '+new Date(f.Checked*1000).toLocaleString('sv-SE'):'Inte hämtat ännu'))+'</div></div><button class="small" onclick="feedDialog(\''+f.ID+'\')">Redigera</button></div>'
  for(let x of f.Items||[]){if(!hit(x.Title)||filter=='review'&&x.Status!='Granska')continue
- rows+='<div class="row">'+(['Tillagd','Hämtar'].includes(x.Status)?'✓':check(x.ID))+'<div class="fill"><b>'+esc(x.Title)+'</b><div class="sub">'+esc(x.Status)+'</div>'+(x.Warning?'<div class="warn">'+esc(x.Warning)+'</div>':'')+'</div>'+(x.Status=='Granska'?'<button class="small" onclick="run(\'ignore\',{ID:\''+x.ID+'\'})">Ignorera</button>':'')+'<select class="small" aria-label="Servermapp" onchange="routes[\''+x.ID+'\']=this.value">'+(x.Kind=='Standard'&&x.Status=='Granska'&&!routes[x.ID]?'<option selected disabled>Välj mapp…</option>'+options('none'):options(routes[x.ID]||x.Kind))+'</select></div>'}}
+ rows+='<div class="row">'+(['Tillagd','Hämtar'].includes(x.Status)?'✓':check(x.ID))+'<div class="fill"><b>'+esc(x.Title)+'</b><div class="sub">'+esc(x.Status)+'</div>'+(x.Warning?'<div class="warn">'+esc(x.Warning)+'</div>':'')+'</div>'+(x.Status=='Granska'?'<button class="small" onclick="run(\'ignore\',{ID:\''+x.ID+'\'})">Ignorera</button>':'')+'<select class="small" aria-label="Servermapp" onchange="rssTarget(this,\''+x.ID+'\')">'+(x.Kind=='Standard'&&x.Status=='Granska'&&!routes[x.ID]?'<option selected disabled>Välj mapp…</option>'+options('none'):options(routes[x.ID]||x.Kind))+'</select>'+(routes[x.ID]==='Annan'?'<button class="small" title="'+esc(rssPaths[x.ID])+'" onclick="rssTarget(this.previousElementSibling,\''+x.ID+'\')">Ändra…</button>':'')+'</div>'}}
  let count=s.Feeds.flatMap(f=>f.Items||[]).filter(x=>x.Status=='Granska').length
  if(count)top='<div class="bar"><button class="warn" onclick="filter=\'review\';selected.clear();go(1,true)">'+count+' väntar på godkännande</button><small>Inga befintliga filer ersätts.</small></div>'
  if(filter=='review'&&!rows)rows=empty('Inget väntar på godkännande','Välj Alla flöden för att se övriga titlar.')
@@ -326,7 +376,7 @@ function addDialog(item=null){
  dialog('Lägg till torrent','<div class="pill" id="importTarget">'+session+'</div><label class="picker" id="picker"><b id="chosen">Släpp en .torrent-fil här</b><span>eller klicka för att välja fil</span><input type="file" id="file" accept=".torrent" aria-label="Välj torrentfil"></label><div id="linkrow">'+field('link','Magnetlänk eller HTTPS-adress')+'</div><label>Nedladdningsmapp på '+esc(host)+'<select id="kind">'+options('Standard')+'</select></label><div class="path" id="dest"></div><div id="pending" class="sub"></div>','Lägg till',async()=>{
  if(addingFile)return
  const Kind=val('kind'),file=chosen,link=val('link')
- const Expected=destFor(Kind,paths,standard);if(!Expected||servicePath(Expected))throw Error('Ange en giltig mapp i Inställningar → Servermappar först.');if(!file&&!link)throw Error('Välj en torrentfil eller ange en länk.')
+ const Expected=Kind==="Annan"?$("dest").dataset.other:destFor(Kind,paths,standard);if(!Expected||servicePath(Expected))throw Error('Välj en giltig mapp på servern.');if(!file&&!link)throw Error('Välj en torrentfil eller ange en länk.')
  if(file?.Problem)throw Error(file.Problem)
  const controls=[...$('modal').querySelectorAll('input,button,select')]
  addingFile=true;controls.forEach(x=>x.disabled=true)
@@ -338,17 +388,17 @@ function addDialog(item=null){
  nextLive();await load()
  }finally{addingFile=false;controls.forEach(x=>x.disabled=false);nextImport()}
  })
- const show=()=>{let p=destFor(val('kind'),paths,standard);$('dest').textContent=(!p?'Mapp saknas · välj under Inställningar → Servermappar':servicePath(p)?'Spärrad tjänsteprofil · '+p:p);$('dest').className='path '+(!p||servicePath(p)?'warn':'')}
+ const show=()=>showTarget(val('kind'),$('dest'),paths,standard)
  function selectItem(a){
  chosen=a
  $('err').textContent=a.Problem||''
  $('chosen').textContent=a.Name||'Välj en annan fil'
  $('linkrow').hidden=true
- $('kind').value=fileKind(a.Name||'');show()
+ if(!manualKind)$('kind').value=fileKind(a.Name||'');show()
  }
  $('file').onchange=()=>{let file=$('file').files[0];if(file)selectItem(fileItem(file))}
- $('kind').onchange=show
- $('link').oninput=()=>{let n=val('link');try{let u=new URL(n);n=u.searchParams.get('dn')||decodeURIComponent(u.pathname)}catch{}$('kind').value=fileKind(n);show()}
+ let manualKind=false;$('kind').onchange=()=>{manualKind=true;show()}
+ $('link').oninput=()=>{let n=val('link');try{let u=new URL(n);n=u.searchParams.get('dn')||decodeURIComponent(u.pathname)}catch{}if(!manualKind)$('kind').value=fileKind(n);show()}
  if(item)selectItem(item);else show()
  showPending()
 }
@@ -404,9 +454,57 @@ async function browse(id,dir=''){
  for(let p of (dir?[r.Parent,...r.Paths]:r.Paths)){let b=document.createElement('button');b.type='button';b.className='wide';b.style.textAlign='left';b.textContent=dir&&p===r.Parent?'↑ Upp en nivå':p;b.onclick=()=>browse(id,p);$('dirs').appendChild(b)}
  }catch(e){if($('modal').open)$('err').textContent=e.message;else toast(e.message)}
 }
+function remotePanel(){
+ const m=s.Mobile
+ const host=esc(s.Host)
+ return `<section class="panel pad">
+ <div class="bar"><h2>Fjärrstyrning med Sund</h2><span class="pill">${s.Remote?'Aktiv':'Avstängd'}</span></div>
+ ${s.Remote?`<p>På den andra datorn öppnar du Sund och väljer <b>Byt session</b>. Ange <b>${host}</b> eller serverns IP-adress och klistra in parkopplingskoden.</p>
+ <div class="row"><button onclick="copyCode()">Kopiera kod</button><button onclick="disableRemote()">Stäng av</button></div>
+ <small>Koden ger full kontroll över Sund. Håll den privat. Stäng av och aktivera igen för att byta kod.</small>`:`<p>Aktivera på datorn som kör Transmission. Då skapar Sund en parkopplingskod som du använder i Sund på en annan dator.</p><button onclick="run('remote',{Enable:true})">Aktivera fjärrstyrning</button>`}
+ <p class="sub">TCP 9285 · privat nät eller VPN</p>
+ <button class="link" onclick="sessionDialog()">Byt session · anslut till en annan dator</button></section>
+ ${!m?'':`<section class="panel pad" id="mobilePanel"><div class="bar"><h2>Android och andra Transmission-klienter</h2><span class="pill">${m.Enabled?'Aktiv':'Avstängd'}</span></div>
+ <p>Styr överföringar med en app som stöder HTTPS och eget servercertifikat. Anslutningen har ett eget lösenord och ger även rätt att ta bort filer.</p>
+ <p class="warn">${esc(m.Error)}</p>
+ ${m.Enabled?`<div class="grid"><div><small>Server · välj en adress</small><b class="path" style="display:block">${esc((m.IPs||[]).join(' · ')||s.Host)}</b></div><div><small>Port</small><b>9286 · HTTPS</b></div><div><small>RPC-sökväg</small><b>/transmission/rpc</b></div><div><small>Användarnamn</small><b>sund</b></div></div>
+ <p>Importera certifikatet som <b>Server certificate</b> i appen. Porten ska bara vara tillgänglig på ditt privata nät eller VPN.</p>
+ <div class="row"><button onclick="saveCert()">Hämta servercertifikat</button><button onclick="mobilePassword()">Visa lösenord</button><button onclick="togglePhone(false)">Stäng av mobilåtkomst</button></div>
+ <small>Stänger du av mobilåtkomst blir lösenord och certifikat ogiltiga.</small>`:`<button onclick="togglePhone(true)">Aktivera mobilåtkomst</button><small>HTTPS · TCP 9286 · privat nät eller VPN</small>`}</section>`}`
+}
+function saveCert(){
+ const a=document.createElement('a')
+ a.download='Sund-server.crt';a.href=URL.createObjectURL(new Blob([s.Mobile.Certificate],{type:'application/x-pem-file'}))
+ a.click();setTimeout(()=>URL.revokeObjectURL(a.href),3000)
+}
+async function togglePhone(Enable){
+ if(!Enable&&!confirm('Stänga av och återkalla mobilens lösenord och certifikat?'))return
+ try{
+  await api('mobile',{Enable})
+  await load(true)
+  $('mobilePanel')?.scrollIntoView({block:'center'})
+ }catch(e){toast(e.message)}
+}
+function privateField(title,value){
+ dialog(title,'<p>Håll uppgiften privat.</p><input id="privateValue" readonly value="'+esc(value)+'">','Kopiera',async()=>{
+  try{await navigator.clipboard.writeText(value);$('modal').close();toast('Kopierat')}
+  catch{$('privateValue').select();$('err').textContent='Kopiera den markerade texten manuellt.'}
+ })
+ $('modal').addEventListener('close',()=>{if($('privateValue'))$('modal').replaceChildren()},{once:true})
+}
+async function mobilePassword(){
+ const target=peer
+ try{const r=await api('mobile-password');if(target===peer)privateField('Lösenord för Transmission-appen',r.Password)}catch(e){toast(e.message)}
+}
+async function copyCode(){
+ const code=s.Pair
+ try{await navigator.clipboard.writeText(code);toast('Parkopplingskoden kopierad. Klistra in den i Sund på den andra datorn.')}
+ catch{privateField('Parkopplingskod för Sund',code)}
+}
+
 function settings(){
  let c=s.Config
- $('content').innerHTML='<form id="settings"><div class="panel pad"><h2>Transmission · '+esc(s.Host)+'</h2><small>Aktivera fjärråtkomst i Transmission på samma dator som servern. RPC ansluter via 127.0.0.1.</small><div class="grid">'+field('port','RPC-port',c.Port,'number')+field('interval','Flöden · minuter',c.Interval,'number')+field('user','Användare',c.User)+field('password','Lösenord','','password','Tomt behåller sparat lösenord')+'</div></div><div class="panel pad"><h2>Servermappar</h2><small>Film och TV använder sin egen mapp eller den gemensamma. Standard använder den gemensamma mappen om du har angett en.</small><p class="path">Transmission · '+esc(s.DefaultDir||'Okänd standardmapp')+'<br>Pågående hämtningar · '+esc(s.IncompleteDir||'Ingen separat mapp rapporterad')+'</p>'+field('base','Gemensam nedladdningsmapp',c.Base)+'<div class="grid">'+field('tv','TV-serier',c.TV,'text','D:\\TV')+field('film','Film',c.Film,'text','D:\\Film')+'</div>'+box('unpack','Packa upp nya färdiga nedladdningar',c.Unpack)+'<div class="grid">'+field('output','Alternativ uppackningsmapp',c.Output,'text','Tomt = bredvid varje arkiv')+field('delay','Fördröjning · sekunder',c.Delay,'number')+'</div><small>Lämna mappen tom för att packa upp bredvid arkivet. ZIP ingår. '+(s.Seven?'7-Zip hittades.':'Installera 7-Zip för RAR och 7z.')+' Plex-kontrollen varnar bara och ändrar inga original.</small></div>'+advanced(c)+'<div class="bar"><button class="primary">Spara inställningar</button></div></form>'+'<div class="panel pad"><h2>Fjärrstyrning</h2><p>Öppnar TCP 9285 på servern. Begränsa åtkomst till privat nät eller VPN. Koden ger full kontroll. Stäng av och aktivera igen för att byta kod.</p>'+(s.Remote?'<button onclick="disableRemote()">Stäng av</button> <button onclick="navigator.clipboard.writeText(s.Pair).then(()=>toast(\'Koden kopierad\'))">Kopiera kod</button>':'<button onclick="run(\'remote\',{Enable:true})">Aktivera fjärrstyrning</button>')+'</div>'
+ $('content').innerHTML='<form id="settings"><div class="panel pad"><h2>Lokal Transmission · '+esc(s.Host)+'</h2><small>Sund ansluter till Transmission på den här servern via 127.0.0.1. För att ansluta från en annan dator eller mobil, se Fjärrstyrning längre ned.</small><div class="grid">'+field('port','RPC-port',c.Port,'number')+field('interval','Flöden · minuter',c.Interval,'number')+field('user','Användare',c.User)+field('password','Lösenord','','password','Tomt behåller sparat lösenord')+'</div></div><div class="panel pad"><h2>Servermappar</h2><small>Film och TV använder sin egen mapp eller den gemensamma. Standard använder den gemensamma mappen om du har angett en.</small><p class="path">Transmission · '+esc(s.DefaultDir||'Okänd standardmapp')+'<br>Pågående hämtningar · '+esc(s.IncompleteDir||'Ingen separat mapp rapporterad')+'</p>'+field('base','Gemensam nedladdningsmapp',c.Base)+'<div class="grid">'+field('tv','TV-serier',c.TV,'text','D:\\TV')+field('film','Film',c.Film,'text','D:\\Film')+'</div>'+box('unpack','Packa upp nya färdiga nedladdningar',c.Unpack)+'<div class="grid">'+field('output','Alternativ uppackningsmapp',c.Output,'text','Tomt = bredvid varje arkiv')+field('delay','Fördröjning · sekunder',c.Delay,'number')+'</div><small>Lämna mappen tom för att packa upp bredvid arkivet. ZIP ingår. '+(s.Seven?'7-Zip hittades.':'Installera 7-Zip för RAR och 7z.')+' Plex-kontrollen varnar bara och ändrar inga original.</small></div>'+advanced(c)+'<div class="bar"><button class="primary">Spara inställningar</button></div></form>'+remotePanel()
  for(let id of ['base','tv','film','output']){let b=document.createElement('button');b.type='button';b.className='link';b.textContent='Bläddra på servern';b.onclick=e=>{e.preventDefault();browse(id)};$(id).after(b)}
  $('settings').onsubmit=e=>{e.preventDefault();run('config',{Config:{...advancedValues(),Port:+val('port'),Interval:+val('interval'),Delay:+val('delay'),User:val('user'),Password:$('password').value,Unpack:$('unpack').checked,Output:val('output'),Base:val('base'),TV:val('tv'),Film:val('film')}},'Inställningarna sparades')}
 }
@@ -420,7 +518,7 @@ function ruleRow(r={}){
 function rules(){return [...document.querySelectorAll('.rule')].map(el=>Object.fromEntries([...el.querySelectorAll('[name]')].map(x=>[x.name,x.type=='checkbox'?x.checked:x.name=='Pixels'?+x.value:x.value.trim()])))}
 async function sessionDialog(){
  let data=await api('profiles',{},{}),names=data.Names.sort()
- dialog('Byt session','<button type="button" onclick="switchTo({})">Den här datorn</button><div id="saved"></div><p class="sub">Ny anslutning · kopiera koden från serverns inställningar.</p>'+field('host','Servernamn eller IP',peer.Host)+field('code','Parkopplingskod','','password')+field('nickname','Spara som profil (valfritt)')+box('again','Öppna denna profil vid start',false),'Anslut',async()=>{
+ dialog('Byt session','<button type="button" onclick="switchTo({})">Den här datorn</button><div id="saved"></div><p class="sub">På servern hittar du koden under Inställningar → Fjärrstyrning med Sund → Kopiera kod. Ange bara servernamn eller IP, utan port.</p>'+field('host','Servernamn eller IP',peer.Host)+field('code','Parkopplingskod','','password')+field('nickname','Spara som profil (valfritt)')+box('again','Öppna denna profil vid start',false),'Anslut',async()=>{
  let p={Host:val('host'),Code:val('code')},n=val('nickname')
  if(!p.Host||!p.Code)throw Error('Ange värd och kod')
  if(!n&&$('again').checked)throw Error('Ange ett profilnamn för återanslutning')
@@ -571,14 +669,14 @@ function searchPage(){
   results.querySelectorAll('button').forEach(b=>b.onclick=()=>{
    const h=rows[b.dataset.row]
    dialog('Bekräfta hämtning','<b>'+esc(h.Title)+'</b><p>'+esc(h.Source)+' · '+esc(h.Note)+'</p><label>Mål på '+esc(s.Host)+'<select id="orderKind">'+options(h.Kind)+'</select></label><div id="orderPath" class="path"></div>','Hämta',async()=>{
-    const Kind=val('orderKind'),Expected=destFor(Kind)
+    const Kind=val('orderKind'),Expected=Kind==='Annan'?$('orderPath').dataset.other:destFor(Kind)
     if(!Expected||servicePath(Expected))throw Error('Kontrollera servermappen i Inställningar.')
     await api('order',{ID:h.Ref,Kind,Expected},owner)
     b.textContent='Tillagd';b.disabled=true
     $('modal').close();toast('Tillagd i Transmission')
    })
    const pick=$('orderKind')
-   pick.onchange=()=>$('orderPath').textContent=destFor(pick.value)||'Mapp saknas'
+   pick.onchange=()=>showTarget(pick.value,$('orderPath'))
    pick.onchange()
   })
  }

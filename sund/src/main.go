@@ -283,6 +283,7 @@ func handle(w http.ResponseWriter, r *http.Request, password string, here bool) 
 		{
 			payload["Catalog"] = M{"Enabled": d.Catalog.Key != "", "Sources": activeSources()}
 			payload["Sites"] = siteState()
+			payload["Mobile"] = mobileInfo()
 			payload["Pair"] = pairing
 			payload["ServerError"] = serverError
 		}
@@ -296,17 +297,29 @@ func handle(w http.ResponseWriter, r *http.Request, password string, here bool) 
 		return
 	}
 	defer mu.Unlock()
+	if q.Action == "mobile-password" {
+		if mobileServer == nil {
+			http.Error(w, "Mobilanslutningen är avstängd", 400)
+			return
+		}
+		json.NewEncoder(w).Encode(M{"Password": d.Mobile.Password})
+		return
+	}
 	revision++
 	oldBot := d.Discord
+	oldMobile := d.Mobile
 	e = action(q)
 	if e == nil {
-		logEvent("Klient", map[string]string{"move": "Flytt begärd i Transmission", "discord": "Discord-inställningar sparade", "config": "Inställningar sparade", "select": "RSS-val skickat", "feed": "Flöde sparat", "delete": "Flöde borttaget", "refresh": "Uppdatering begärd", "remote": "Fjärråtkomst ändrad", "ignore": "Träff ignorerad", "start": "Start begärd", "stop": "Paus begärd", "verify": "Verifiering begärd", "remove": "Borttagen från kön", "link": "Länk tillagd", "file": "Torrentfil tillagd", "unpack": "Uppackning beställd", "plex": "Plex-synk begärd"}[q.Action])
+		logEvent("Klient", map[string]string{"mobile": "Inställningar för Transmission-klienter ändrade", "move": "Flytt begärd i Transmission", "discord": "Discord-inställningar sparade", "config": "Inställningar sparade", "select": "RSS-val skickat", "feed": "Flöde sparat", "delete": "Flöde borttaget", "refresh": "Uppdatering begärd", "remote": "Fjärråtkomst ändrad", "ignore": "Träff ignorerad", "start": "Start begärd", "stop": "Paus begärd", "verify": "Verifiering begärd", "remove": "Borttagen från kön", "link": "Länk tillagd", "file": "Torrentfil tillagd", "unpack": "Uppackning beställd", "plex": "Plex-synk begärd"}[q.Action])
 	} else {
 		logEvent("Fel", e.Error())
 		save()
 	}
 	if e == nil {
 		e = save()
+	}
+	if q.Action == "mobile" && e != nil && oldMobile.Password == "" && mobileServer != nil {
+		mobileToggle(false)
 	}
 	if q.Action == "discord" {
 		if e == nil {
@@ -332,6 +345,8 @@ func action(q Request) error {
 			return e
 		}
 		d.Discord = c
+	case "mobile":
+		return mobileToggle(q.Enable)
 	case "remote":
 		if d.Remote == q.Enable {
 			return nil
@@ -444,6 +459,7 @@ func action(q Request) error {
 			d.History[q.ID] = "Ignorerad"
 		}
 	case "select":
+		var batch []Item
 		for _, f := range d.Feeds {
 			for _, x := range f.Items {
 				for _, id := range q.IDs {
@@ -454,9 +470,21 @@ func action(q Request) error {
 						if k := q.Routes[id]; k != "" {
 							x.Kind = k
 						}
-						queue(x)
+						if x.Kind == "Annan" {
+							if _, err := requestedDestination(x.Kind, q.Targets[id]); err != nil {
+								return err
+							}
+						}
+						batch = append(batch, x)
 					}
 				}
+			}
+		}
+		for _, x := range batch {
+			if x.Kind == "Annan" {
+				enqueueTarget(x, nil, q.Targets[x.ID])
+			} else {
+				queue(x)
 			}
 		}
 	case "move":
@@ -557,12 +585,17 @@ func runApp(dir string, ready chan bool) {
 			d.History[k] = "Fel · avbruten"
 		}
 	}
+	if d.Mobile.Password != "" {
+		if err := mobileListen(d.Mobile); err != nil {
+			mobileError = err.Error()
+		}
+	}
 	if d.Remote {
 		if e = listen(true); e != nil {
 			serverError = e.Error()
 		}
 	}
-	logEvent("System", "Sund 0.9 startad")
+	logEvent("System", "Sund 0.10 startad")
 	if e = save(); e != nil {
 		panic(e)
 	}

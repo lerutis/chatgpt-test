@@ -53,7 +53,7 @@ func destination(kind string) (string, error) {
 	return filepath.Clean(p), nil
 }
 func addRouted(a M, kind, expected string) error {
-	p, e := destination(kind)
+	p, e := requestedDestination(kind, expected)
 	if e != nil {
 		return e
 	}
@@ -93,7 +93,7 @@ func moveSelected(q Request) error {
 		if running == id || (d.Jobs[id] != nil && d.Jobs[id].State == "Väntar") {
 			return errors.New("Vänta tills uppackningen är klar.")
 		}
-		dest, e := destination(q.Routes[id])
+		dest, e := requestedDestination(q.Routes[id], q.Targets[id])
 		if e != nil {
 			return e
 		}

@@ -2,7 +2,13 @@
 
 Svensk Windows-klient för Transmission 4.x med RSS, automatisk uppackning och valfri Plex-koppling. Samma program styr en lokal dator eller en fjärrserver.
 
-**[Hämta Sund för Windows x64](https://github.com/lerutis/chatgpt-test/raw/refs/heads/main/sund/downloads/Sund-0.9-Windows-x64.zip)** · [Installationsguide](LAS-MIG.txt) · [Versionshistorik](CHANGELOG.md)
+**[Hämta Sund för Windows x64](https://github.com/lerutis/chatgpt-test/raw/refs/heads/main/sund/downloads/Sund-0.10-Windows-x64.zip)** · [Installationsguide](LAS-MIG.txt) · [Versionshistorik](CHANGELOG.md)
+
+## Nytt i 0.10
+
+Välj **Annan mapp** vid import, manuella RSS-val, sökning eller flytt. Bläddra på servern eller ange en befintlig lokal mapp. Dina standardmappar ändras inte.
+
+Under **Inställningar** finns två separata anslutningar. Använd Sunds parkopplingskod på en annan Windows-dator (TCP 9285). Aktivera vid behov HTTPS för Transmission-appar (TCP 9286) med separat lösenord och servercertifikat. Begränsa brandväggen till egna enheter på privat nät eller VPN. Se [guiden](LAS-MIG.txt) för rätt fält och begränsningar.
 
 ## Nytt i 0.9 · Inbyggda sajter
 

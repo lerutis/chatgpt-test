@@ -207,6 +207,9 @@ func checkedItem(hit MovieHit, kind string) (Item, string) {
 	} else if x.Kind != "TV" {
 		x.Kind = "Film"
 	}
+	if kind == "Annan" {
+		return x, ""
+	}
 	if _, err := destination(x.Kind); err != nil {
 		return x, "Kontrollera målmappen för " + x.Kind + " i Sund först."
 	}

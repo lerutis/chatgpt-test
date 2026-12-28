@@ -395,7 +395,7 @@ func catalogRequest(w http.ResponseWriter, r *http.Request, q Request) {
 			fail(reason)
 			return
 		}
-		dest, e := destination(x.Kind)
+		dest, e := requestedDestination(x.Kind, q.Expected)
 		if e != nil || q.Expected == "" || !sameDir(dest, q.Expected) {
 			mu.Unlock()
 			fail("Kontrollera målmappen och försök igen.")

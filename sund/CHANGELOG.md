@@ -1,5 +1,11 @@
 # Versionshistorik
 
+## 0.10.0 · Testversion
+
+- Annan mapp per hämtning och flytt, med serverbläddring även i fjärrsession.
+- Separat valfri HTTPS-anslutning för Transmission-appar, med eget lösenord och certifikat. Tydligare hjälp för parkoppling i Sund.
+- Inloggningsfönstret visar WebView2 uttryckligen vid öppning och återställning. Windows-testet kontrollerar att ett testformulär blir synligt efter återöppning.
+
 ## 0.9.0 · Testversion
 
 - Sajter med separata WebView2-inloggningar för Superbits, TorrentLeech och TorrentDay.

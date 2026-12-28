@@ -1,9 +1,34 @@
-SUND 0.9 · WINDOWS x64 · TESTVERSION
+SUND 0.10 · WINDOWS x64 · TESTVERSION
 ====================================
 
 Sund är en fristående klient för Transmission 4.x med svensk vy.
 Samma Sund.exe används på servern och på den dator som fjärrstyr.
 Transmission och 7-Zip ingår inte. Programmet är osignerat.
+
+Välj målmapp i 0.10
+Välj Annan mapp vid import, länkar, manuella RSS-val, Sök eller Flytta.
+Bläddra på servern eller skriv en befintlig lokal sökväg på servern.
+Sunds konto måste kunna se mappen och Transmission måste kunna skriva
+där. Valet påverkar bara markerade jobb. UNC-sökvägar stöds inte här.
+Transmission kan använda en separat temporär mapp under hämtningen.
+
+Android och andra Transmission-klienter
+1. Välj Inställningar > Android och andra Transmission-klienter >
+   Aktivera mobilåtkomst. Begränsa TCP 9286 till betrodda enheter på
+   privat nät eller VPN. Öppna ingen port mot internet.
+2. Använd serverns visade IP, port 9286, Use SSL (HTTPS), RPC path
+   /transmission/rpc och Authentication required. User name är sund.
+   Välj Visa lösenord i Sund. Håll lösenordet privat, det ger även
+   rätt att radera filer. Sunds parkopplingskod används bara av Sund.
+3. Hämta servercertifikat i Sund. Använd en klient som kan lita på
+   just detta servercertifikat, t.ex. Tremotesf på Android. Lämna
+   Client certificate och Private key tomma. Stäng inte av verifiering.
+   Om IP-adressen ändras eller certifikatet löper ut efter två år,
+   stäng av och aktivera igen. Importera nytt certifikat och lösenord.
+4. Appen styr Transmission. Använd Sund för RSS, Discord, inställningar
+   och Sunds mappförslag. När du lägger till från en annan klient
+   gäller inte Sunds diskutrymmeskontroll. Välj rätt servermapp i appen.
+   Vissa RPC-kommandon är spärrade, bl.a. ändring av skript och avslut.
 
 Inbyggda sajter i 0.9
 Uppdatera både serverprogram och klient. Öppna Sund.exe i din egen
@@ -75,7 +100,7 @@ Prova sökningen utan token på fliken Discord. Anslut boten först
 efter att du valt en privat textkanal med betrodda deltagare.
 Testad med simulerade Discord- och Transmission-anrop. Verifiera
 åtkomst till dina egna RSS-källor och din kanal före användning.
-Vid uppgradering från 0.3–0.8, avsluta Sund, spara en säkerhetskopia av
+Vid uppgradering från 0.3–0.9, avsluta Sund, spara en säkerhetskopia av
 state.bin och starta nya Sund.exe i samma Windows-konto. För tjänst,
 stoppa tjänsten Sund, ersätt Sund.exe i %ProgramFiles%\Sund som
 administratör och starta tjänsten igen. Behåll datamappen.

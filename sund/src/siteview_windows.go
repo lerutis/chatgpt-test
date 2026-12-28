@@ -101,12 +101,30 @@ func browserLoop(site siteDef, in <-chan siteTask, send func(siteResponse), smok
 		os.Exit(3)
 	}
 	view := edge.NewChromium()
+	// Login surfaces must also render on Windows Server and remote desktops.
+	view.AdditionalBrowserArgs = []string{"--disable-gpu"}
 	view.DataPath = filepath.Join(cache, "Sund", "Sites", site.Name)
 	if smoke {
 		view.DataPath = filepath.Join(cache, "Sund", "WebViewTest")
 	}
 	view.SetGlobalPermission(edge.CoreWebView2PermissionStateDeny)
-	var ready, embedded bool
+	var ready, embedded, visible bool
+	login := site.Origin + "/"
+	if site.ID == -2 {
+		login = site.Origin + "/user/account/login/"
+	}
+	show := func(h win.HWND) {
+		visible = true
+		win.ShowWindow(h, win.SW_RESTORE)
+		win.ShowWindow(h, win.SW_SHOW)
+		win.SetForegroundWindow(h)
+		view.Resize()
+		if err := view.Show(); err != nil {
+			os.Exit(10)
+		}
+		view.Focus()
+	}
+
 	var waiting []siteTask
 	var current string
 	work := make(chan siteTask, 4)
@@ -116,6 +134,9 @@ func browserLoop(site siteDef, in <-chan siteTask, send func(siteResponse), smok
 			return
 		}
 		if !ready {
+			if len(waiting) == 0 {
+				view.Navigate(site.Origin + "/")
+			}
 			waiting = append(waiting, t)
 			return
 		}
@@ -134,9 +155,16 @@ func browserLoop(site siteDef, in <-chan siteTask, send func(siteResponse), smok
 		switch msg {
 		case win.WM_SIZE:
 			if embedded {
+				if wp == 1 { // SIZE_MINIMIZED
+					_ = view.Hide()
+				} else if visible {
+					_ = view.Show()
+				}
 				view.Resize()
 			}
 		case win.WM_CLOSE:
+			visible = false
+			_ = view.Hide()
 			win.ShowWindow(h, win.SW_HIDE)
 			return 0
 		case win.WM_DESTROY:
@@ -146,15 +174,9 @@ func browserLoop(site siteDef, in <-chan siteTask, send func(siteResponse), smok
 			select {
 			case task := <-work:
 				if task.Action == "open" {
-					win.ShowWindow(h, win.SW_RESTORE)
-					win.ShowWindow(h, win.SW_SHOW)
-					win.SetForegroundWindow(h)
-					view.Resize()
-					view.Focus()
-					if ready {
-						ready = false
-						view.Navigate(site.Origin + "/")
-					}
+					show(h)
+					ready = false
+					view.Navigate(login)
 					send(siteResponse{Ref: task.Ref, Code: "open"})
 				} else if task.Action == "expire" {
 					if current == task.Ref {
@@ -180,13 +202,17 @@ func browserLoop(site siteDef, in <-chan siteTask, send func(siteResponse), smok
 	if win.RegisterClassEx(&wc) == 0 {
 		os.Exit(5)
 	}
-	hwnd := win.CreateWindowEx(0, class, pointer("Sund · "+site.Origin+" · Stäng fönstret efter inloggning"), win.WS_OVERLAPPEDWINDOW, 65, 60, 1010, 735, 0, 0, instance, nil)
+	hwnd := win.CreateWindowEx(0, class, pointer("Sund · "+site.Origin+" · Stäng fönstret efter inloggning"), win.WS_OVERLAPPEDWINDOW|win.WS_CLIPCHILDREN, 65, 60, 1010, 735, 0, 0, instance, nil)
 	if hwnd == 0 {
 		os.Exit(6)
 	}
 	view.MessageCallback = func(msg string, _ *edge.ICoreWebView2, args *edge.ICoreWebView2WebMessageReceivedEventArgs) {
 		origin, err := args.GetSource()
 		if smoke && msg == "sund-ready" {
+			bounds, e := view.GetController().GetBounds()
+			if e != nil || !win.IsWindowVisible(hwnd) || bounds.Right <= bounds.Left || bounds.Bottom <= bounds.Top {
+				os.Exit(11)
+			}
 			os.Exit(0)
 		}
 		if err != nil || !trustedPage(origin, site.Origin) || current == "" || len(msg) > 18<<20 {
@@ -201,12 +227,17 @@ func browserLoop(site siteDef, in <-chan siteTask, send func(siteResponse), smok
 	}
 	view.NavigationCompletedCallback = func(v *edge.ICoreWebView2, _ *edge.ICoreWebView2NavigationCompletedEventArgs) {
 		if smoke {
-			view.Eval("chrome.webview.postMessage('sund-ready')")
+			view.Eval("if(document.visibilityState==='visible' && innerWidth>0 && innerHeight>0 && document.querySelector('input')?.getBoundingClientRect().width>0)chrome.webview.postMessage('sund-ready')")
 			return
 		}
 		raw, _ := v.GetSource()
 		good := trustedPage(raw, site.Origin)
 		title := "Sund · " + site.Origin + " · Stäng fönstret efter inloggning"
+		if visible && good {
+			_ = view.Show()
+			view.Resize()
+			view.Eval(`setTimeout(()=>{if(!document.body?.innerText.trim()&&!document.querySelector("input,iframe,canvas,video,svg,img,button")){let a=document.createElement("a");a.textContent="Sidan verkar tom. Klicka här för att ladda om.";a.href=location.href;a.style.cssText="position:fixed;inset:20px auto auto 20px;z-index:2147483647;padding:15px;color:#075b54;background:white;font:16px sans-serif";document.documentElement.append(a)}},6000)`)
+		}
 		if !good {
 			title = "Sund · Annan adress – kontrollera inloggningen"
 		}
@@ -230,9 +261,11 @@ func browserLoop(site siteDef, in <-chan siteTask, send func(siteResponse), smok
 	embedded = true
 	view.Resize()
 	if smoke {
-		view.NavigateToString("<html><body>Sund</body></html>")
+		show(hwnd)
+		win.SendMessage(hwnd, win.WM_CLOSE, 0, 0)
+		show(hwnd)
+		view.NavigateToString("<html><body style='background:teal'>Sund<input></body></html>")
 	} else {
-		view.Navigate(site.Origin + "/")
 		go func() {
 			push := func(t siteTask) { work <- t; win.PostMessage(hwnd, wake, 0, 0) }
 			for task := range in {
