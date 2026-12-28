@@ -9,75 +9,93 @@ import (
 	"time"
 )
 
-type LANConfig struct{ Server, Client string }
+// Old single-client profiles have no Network. Never widen them silently.
+type LANConfig struct{ Server, Network string }
 
 var lanServer *http.Server
 var lanError string
 
 func lanMatch(subnet netip.Prefix, peer netip.Addr) bool {
-	local := subnet.Addr()
-	return local.Is4() && local.IsPrivate() && peer.Is4() && peer.IsPrivate() && peer != local && subnet.Contains(peer) && subnet.Bits() >= 8 && subnet.Bits() <= 30 && peer != subnet.Masked().Addr()
+	if !subnet.IsValid() || !peer.Is4() || !peer.IsPrivate() || !subnet.Contains(peer) || subnet.Bits() > 30 {
+		return false
+	}
+	network := subnet.Masked().Addr()
+	last := network.As4()
+	for bit := subnet.Bits(); bit < 32; bit++ {
+		last[bit/8] |= byte(128 >> (bit % 8))
+	}
+	broadcast := netip.AddrFrom4(last)
+	return network.IsPrivate() && broadcast.IsPrivate() && peer != network && peer != broadcast
 }
-func lanAddress(client string) (LANConfig, error) {
-	ip, err := netip.ParseAddr(strings.TrimSpace(client))
-	if err == nil {
-		interfaces, _ := net.Interfaces()
-		for _, i := range interfaces {
-			if i.Flags&net.FlagUp == 0 || i.Flags&net.FlagBroadcast == 0 || i.Flags&(net.FlagLoopback|net.FlagPointToPoint) != 0 {
-				continue
-			}
-			addresses, _ := i.Addrs()
-			for _, a := range addresses {
-				p, e := netip.ParsePrefix(a.String())
-				if e == nil && lanMatch(p, ip) {
-					return LANConfig{p.Addr().String(), ip.String()}, nil
-				}
+func lanNetworks() []LANConfig {
+	var out []LANConfig
+	interfaces, _ := net.Interfaces()
+	for _, i := range interfaces {
+		if i.Flags&net.FlagUp == 0 || i.Flags&net.FlagBroadcast == 0 || i.Flags&(net.FlagLoopback|net.FlagPointToPoint) != 0 {
+			continue
+		}
+		addresses, _ := i.Addrs()
+		for _, a := range addresses {
+			p, e := netip.ParsePrefix(a.String())
+			if e == nil && lanMatch(p, p.Addr()) {
+				out = append(out, LANConfig{p.Addr().String(), p.Masked().String()})
 			}
 		}
 	}
-	return LANConfig{}, errors.New("Ange enhetens privata IPv4-adress på samma nät som servern.")
+	return out
+}
+func lanAllowed(c LANConfig, r *http.Request) bool {
+	ip, e := netip.ParseAddrPort(r.RemoteAddr)
+	prefix, err := netip.ParsePrefix(c.Network)
+	local, ok := r.Context().Value(http.LocalAddrContextKey).(net.Addr)
+	if e != nil || err != nil || !ok || !lanMatch(prefix, ip.Addr().Unmap()) {
+		return false
+	}
+	addr, err := netip.ParseAddrPort(local.String())
+	if err != nil || addr.Addr().Unmap().String() != c.Server || addr.Port() < 9285 || addr.Port() > 9287 {
+		return false
+	}
+	return r.Host == addr.String() && r.Method == "POST" && strings.TrimSuffix(r.URL.Path, "/") == mobilePath && !r.URL.IsAbs() &&
+		r.Header.Get("Origin") == "" && r.Header.Get("Referer") == "" && r.Header.Get("Sec-Fetch-Site") == "" && r.Header.Get("Authorization") == "" && r.Header.Get("X-Sund") == ""
 }
 
-func lanAllowed(c LANConfig, r *http.Request) bool {
-	ip, err := netip.ParseAddrPort(r.RemoteAddr)
-	return err == nil && ip.Addr().String() == c.Client && r.Host == c.Server+":9287" &&
-		r.Method == "POST" && strings.TrimSuffix(r.URL.Path, "/") == mobilePath && !r.URL.IsAbs() &&
-		r.Header.Get("Origin") == "" && r.Header.Get("Referer") == "" && r.Header.Get("Sec-Fetch-Site") == "" && r.Header.Get("Authorization") == ""
+func lanRPC(w http.ResponseWriter, r *http.Request) {
+	w.Header().Set("Cache-Control", "no-store")
+	mu.Lock()
+	active := lanServer != nil && lanAllowed(d.LAN, r)
+	cfg, base, inc := d.Config, d.Config.Base, incompleteDir
+	if base == "" {
+		base = defaultDir
+	}
+	mu.Unlock()
+	if !active {
+		http.NotFound(w, r)
+		return
+	}
+	forwardRPC(w, r, cfg, base, inc)
 }
+
 func lanStart(c LANConfig) error {
-	current, e := lanAddress(c.Client)
-	if e != nil || current != c {
+	found := false
+	for _, n := range lanNetworks() {
+		if n == c {
+			found = true
+			break
+		}
+	}
+	if !found {
 		return errors.New("Nätet har ändrats. Aktivera LAN igen.")
 	}
 	l, e := net.Listen("tcp4", c.Server+":9287")
 	if e != nil {
 		return errors.New("Kan inte öppna LAN-port 9287 på servern.")
 	}
-	srv := &http.Server{ReadTimeout: 25 * time.Second, WriteTimeout: 45 * time.Second, IdleTimeout: 45 * time.Second, MaxHeaderBytes: 16384}
-	srv.Handler = http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		w.Header().Set("Cache-Control", "no-store")
-		if !lanAllowed(c, r) {
-			http.NotFound(w, r)
-			return
-		}
-		mu.Lock()
-		active := lanServer == srv && d.LAN == c
-		cfg, base, inc := d.Config, d.Config.Base, incompleteDir
-		if base == "" {
-			base = defaultDir
-		}
-		mu.Unlock()
-		if !active {
-			http.NotFound(w, r)
-			return
-		}
-		forwardRPC(w, r, cfg, base, inc)
-	})
+	srv := &http.Server{Handler: http.HandlerFunc(lanRPC), ReadTimeout: 25 * time.Second, WriteTimeout: 45 * time.Second, IdleTimeout: 45 * time.Second, MaxHeaderBytes: 16384}
 	lanServer = srv
 	go srv.Serve(l)
 	return nil
 }
-func lanToggle(enable bool, client string) error {
+func lanToggle(enable bool, serverIP string) error {
 	if !enable {
 		if lanServer != nil {
 			go lanServer.Close()
@@ -88,16 +106,18 @@ func lanToggle(enable bool, client string) error {
 		return nil
 	}
 	if lanServer != nil {
-		return errors.New("Stäng av LAN innan du byter enhet.")
+		return errors.New("Stäng av LAN innan du byter nät.")
 	}
-	c, e := lanAddress(client)
-	if e != nil {
-		return e
+	for _, c := range lanNetworks() {
+		if c.Server != serverIP {
+			continue
+		}
+		if e := lanStart(c); e != nil {
+			return e
+		}
+		d.LAN = c
+		lanError = ""
+		return nil
 	}
-	if e = lanStart(c); e != nil {
-		return e
-	}
-	d.LAN = c
-	lanError = ""
-	return nil
+	return errors.New("Välj serverns hemnät. Uppdatera sidan om nätet har ändrats.")
 }

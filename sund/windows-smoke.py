@@ -37,7 +37,7 @@ def reg_value(path, name=""):
 
 with tempfile.TemporaryDirectory() as tmp:
     root = Path(tmp) / "Sund test"
-    with zipfile.ZipFile("dist/Sund-0.11-Windows-x64.zip") as archive:
+    with zipfile.ZipFile("dist/Sund-0.12-Windows-x64.zip") as archive:
         archive.extractall(root)
     exe = root / "Sund.exe"
     sample = root / "Blå fågel 2026.torrent"

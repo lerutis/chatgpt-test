@@ -86,11 +86,11 @@ func mobileListen(c MobileConfig) error {
 	if e != nil || !priv.PublicKey.Equal(cert.PublicKey) || time.Now().After(cert.NotAfter) {
 		return errors.New("Förnya mobilcertifikatet genom att stänga av och aktivera igen")
 	}
-	l, e := tls.Listen("tcp", ":9286", &tls.Config{MinVersion: tls.VersionTLS12, Certificates: []tls.Certificate{{Certificate: [][]byte{c.Cert}, PrivateKey: priv}}})
+	l, e := rpcListen("tcp", ":9286", &tls.Config{MinVersion: tls.VersionTLS12, Certificates: []tls.Certificate{{Certificate: [][]byte{c.Cert}, PrivateKey: priv}}})
 	if e != nil {
 		return fmt.Errorf("Kunde inte öppna TCP 9286 · %w", e)
 	}
-	srv := &http.Server{Handler: http.HandlerFunc(mobileRPC), ReadTimeout: 25 * time.Second, WriteTimeout: 45 * time.Second, IdleTimeout: 45 * time.Second}
+	srv := &http.Server{Handler: withLAN(mobileRPC), ReadTimeout: 25 * time.Second, WriteTimeout: 45 * time.Second, IdleTimeout: 45 * time.Second}
 	mobileServer = srv
 	go srv.Serve(l)
 	return nil

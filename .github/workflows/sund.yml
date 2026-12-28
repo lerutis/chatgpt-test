@@ -113,6 +113,6 @@ jobs:
           cd dist
           sha256sum -c SHA256SUMS.txt
           if test -f Sund-0.10-Windows-x64.zip; then echo "0.10 on hold"; exit 0; fi
-          if ! gh release view sund-v0.11.0 >/dev/null 2>&1; then
-            gh release create sund-v0.11.0 Sund-0.11-Windows-x64.zip transmission-4.1.5.tar.xz SHA256SUMS.txt --target "$GITHUB_SHA" --prerelease --title "Sund 0.11.0 · Windows x64" --notes "Osignerad testversion. Hämta Sund-0.11-Windows-x64.zip under Assets. Egen motor baserad på Transmission 4.1.5. Packa upp hela ZIP-filen. Befintliga överföringar i externa Transmission lämnas kvar där. Se DISCORD.md och LAS-MIG.txt före installation."
+          if ! gh release view sund-v0.12.0 >/dev/null 2>&1; then
+            gh release create sund-v0.12.0 Sund-0.12-Windows-x64.zip transmission-4.1.5.tar.xz SHA256SUMS.txt --target "$GITHUB_SHA" --prerelease --title "Sund 0.12.0 · Windows x64" --notes "Osignerad testversion. Hämta Sund-0.12-Windows-x64.zip under Assets. Egen motor baserad på Transmission 4.1.5. Packa upp hela ZIP-filen. Befintliga överföringar i externa Transmission lämnas kvar där. Se DISCORD.md och LAS-MIG.txt före installation."
           fi

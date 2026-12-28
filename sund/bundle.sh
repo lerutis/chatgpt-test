@@ -32,4 +32,4 @@ while pending:
 PY
 tar -xOf dist/transmission-4.1.5.tar.xz --wildcards --no-wildcards-match-slash '*/COPYING' > "$stage/engine/COPYING"
 cp /usr/share/common-licenses/GPL-3 "$stage/engine/GPL-3.txt"
-echo "Transmission 4.1.5 x64. Source: https://github.com/lerutis/chatgpt-test/releases/download/sund-v0.11.0/transmission-4.1.5.tar.xz" > "$stage/engine/SOURCE.txt"
+echo "Transmission 4.1.5 x64. Source: https://github.com/lerutis/chatgpt-test/releases/download/sund-v0.12.0/transmission-4.1.5.tar.xz" > "$stage/engine/SOURCE.txt"

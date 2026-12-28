@@ -31,7 +31,7 @@ body.dragging #fileDrop{display:flex}
 #results{margin-top:18px}#results b{overflow-wrap:anywhere}
 #siteList .row{gap:12px;padding:22px 18px}#siteList .fill{min-width:195px}#siteList small{display:block;margin-top:6px;color:#42596b}#siteList button{font-size:13px}#setup summary{font-weight:400;font-size:12px;color:#567180}aside{overflow:auto}
 </style>
-<aside><b class="brand"><svg viewBox="0 0 28 28" style="stroke:#102839;stroke-width:3"><path d="M4 12 Q9 5 14 11 T24 10 M4 19 Q9 12 14 18 T24 17"/></svg>Sund</b><div class="cap">Bibliotek</div><div id="nav" style="display:contents"></div><div class="fill"></div><button id="session" onclick="sessionDialog()"></button><small style="padding:6px 12px">Sund 0.11 · Egen motor</small></aside>
+<aside><b class="brand"><svg viewBox="0 0 28 28" style="stroke:#102839;stroke-width:3"><path d="M4 12 Q9 5 14 11 T24 10 M4 19 Q9 12 14 18 T24 17"/></svg>Sund</b><div class="cap">Bibliotek</div><div id="nav" style="display:contents"></div><div class="fill"></div><button id="session" onclick="sessionDialog()"></button><small style="padding:6px 12px">Sund 0.12 · Egen motor</small></aside>
 <div id="fileDrop"><b>Släpp för att lägga till</b><small>Välj mapp och bekräfta i nästa steg</small></div><main><header><h1 id="heading"></h1><div id="actions" class="row"></div></header><div class="warn" id="notice" onclick="if(s)go(3);else sessionDialog()"></div><div id="tools" class="bar"></div><div id="content"></div></main><dialog id="modal"></dialog><div id="toast" hidden></div>
 <script>
 if(location.hash.length===44){sessionStorage.setItem('sundKey',location.hash.slice(1));history.replaceState(null,'','/')}
@@ -457,17 +457,21 @@ async function browse(id,dir=''){
 function lanPanel(){
  const l=s.LAN
  if(!l)return ''
+ const nets=l.Options||[]
+ const select=nets.length>1?`<label>Välj hemnät<select id="lanNetwork">${nets.map(n=>`<option value="${esc(n.Server)}">${esc(n.Network)} · ${esc(n.Server)}</option>`).join('')}</select></label>`:
+ nets.length?`<input type="hidden" id="lanNetwork" value="${esc(nets[0].Server)}"><p>Hemnät · ${esc(nets[0].Network)}</p>`:'<p class="warn">Servern saknar en aktiv privat IPv4-anslutning.</p>'
  return `<section class="panel pad" id="lanPanel">
  <div class="bar"><h2>Transmission-app på LAN</h2><span class="pill">${l.Enabled?'Aktiv':'Avstängd'}</span></div>
- <p>Styr Sunds kö från mobilen. Ingen kod, inloggning eller certifikat behövs.</p>
+ <p>Alla enheter på hemnätet kan styra Sunds kö utan inloggning, kod eller certifikat.</p>
  ${l.Enabled?`<div class="grid"><div><small>Server / Host</small><h2>${esc(l.Server)}</h2></div><div><small>Port</small><h2>9287</h2></div></div>
- <p>HTTP · SSL av · Authentication av · <code>/transmission/rpc</code></p>
- <div class="bar"><b>Tillåten adress · ${esc(l.Client)}</b><button onclick="setLan(false)">Stäng av LAN</button></div>`:
- `<p class="warn">${esc(l.Error||'')}</p><div class="bar"><label class="fill">Mobilens IPv4-adress på ditt wifi<input id="lanIP" placeholder="Exempelvis 192.168.1.42" value="${esc(l.Client)}"></label><button class="primary" onclick="setLan(true)">Aktivera LAN</button></div>`}
- <small>Endast på betrott hemnät. Trafiken är okrypterad. Enheten med den valda IP-adressen kan även radera filer. Reservera adressen i routern och öppna aldrig porten mot internet.</small></section>`
+ <p>HTTP · SSL av · Authentication av</p><p class="path">http://${esc(l.Server)}:9287/transmission/rpc</p>
+ <div class="bar"><b>Tillåtet nät · ${esc(l.Network)}</b><button onclick="setLan(false)">Stäng av LAN</button></div>`:
+ `<p class="warn">${esc(l.Error||'')}</p>${select}`}
+ <p><small>Trafiken är okrypterad. Alla på valt nät kan också radera filer. Använd bara ett betrott nät. Öppna inga portar mot internet.</small></p>
+ ${!l.Enabled&&nets.length?'<button class="primary" onclick="setLan(true)">Aktivera LAN</button>':''}</section>`
 }
 async function setLan(Enable){
- const Value=Enable?val('lanIP'):''
+ const Value=Enable?val('lanNetwork'):''
  if(await run('lan',{Enable,Value}))$('lanPanel')?.scrollIntoView({block:'center'})
 }
 function remotePanel(){

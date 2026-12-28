@@ -70,12 +70,12 @@ func listen(enable bool) error {
 		d.Certificate = cert
 	}
 	pairing = hash(string(cert)) + "." + password
-	l, e := tls.Listen("tcp", ":9285", &tls.Config{MinVersion: tls.VersionTLS13, Certificates: []tls.Certificate{{Certificate: [][]byte{cert}, PrivateKey: priv}}})
+	l, e := rpcListen("tcp", ":9285", &tls.Config{MinVersion: tls.VersionTLS13, Certificates: []tls.Certificate{{Certificate: [][]byte{cert}, PrivateKey: priv}}})
 	if e != nil {
 		pairing = ""
 		return e
 	}
-	server = &http.Server{Handler: http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) { handle(w, r, password, false) }), ReadTimeout: 20 * time.Second, IdleTimeout: 30 * time.Second}
+	server = &http.Server{Handler: withLAN(func(w http.ResponseWriter, r *http.Request) { handle(w, r, password, false) }), ReadTimeout: 20 * time.Second, IdleTimeout: 30 * time.Second}
 	d.Remote = true
 	go server.Serve(l)
 	return nil
@@ -284,7 +284,7 @@ func handle(w http.ResponseWriter, r *http.Request, password string, here bool) 
 			payload["Catalog"] = M{"Enabled": d.Catalog.Key != "", "Sources": activeSources()}
 			payload["Sites"] = siteState()
 			payload["Mobile"] = mobileInfo()
-			payload["LAN"] = M{"Server": d.LAN.Server, "Client": d.LAN.Client, "Enabled": lanServer != nil, "Error": lanError}
+			payload["LAN"] = M{"Server": d.LAN.Server, "Network": d.LAN.Network, "Options": lanNetworks(), "Enabled": lanServer != nil, "Error": lanError}
 			payload["Pair"] = pairing
 			payload["ServerError"] = serverError
 		}
@@ -604,7 +604,7 @@ func runApp(dir string, ready chan bool) {
 		return
 	}
 	defer engineClose(true)
-	if d.LAN.Client != "" {
+	if d.LAN.Network != "" {
 		if err := lanStart(d.LAN); err != nil {
 			lanError = err.Error()
 		}
@@ -619,7 +619,7 @@ func runApp(dir string, ready chan bool) {
 			serverError = e.Error()
 		}
 	}
-	logEvent("System", "Sund 0.11 startad")
+	logEvent("System", "Sund 0.12 startad")
 	if e = save(); e != nil {
 		panic(e)
 	}

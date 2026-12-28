@@ -1,5 +1,11 @@
 # Versionshistorik
 
+## 0.12.0 · Testversion
+
+- Aktivera HTTP för alla Transmission-appar i samma privata IPv4-subnät. Inget godkännande av enskilda IP-adresser.
+- Använd port 9287. Även aktiva portar 9285 och 9286 kan ta emot HTTP för LAN-kön. Sunds administrationsanrop kräver fortfarande TLS på nätet.
+- Vid uppgradering från 0.11 är LAN avstängt tills du väljer Aktivera LAN.
+
 ## 0.11.0 · Testversion
 
 - Sund startar en medföljande Transmission 4.1.5 med separat datamapp, kö och lokal RPC. Extern Transmission lämnas orörd.

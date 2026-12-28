@@ -1,4 +1,4 @@
-SUND 0.11 · WINDOWS x64 · TESTVERSION
+SUND 0.12 · WINDOWS x64 · TESTVERSION
 ====================================
 
 Sund är en fristående torrentklient med svensk vy.
@@ -14,16 +14,18 @@ peer-port 51423. Den interna RPC-porten är lokal och väljs automatiskt.
 Avsluta med Ctrl+C i konsolen eller stoppa tjänsten för ordnad stängning.
 
 Vanlig Transmission-app på LAN
-I Sund väljer du Inställningar > Transmission-app på LAN. Ange
-mobilens IPv4-adress på ditt wifi och tryck Aktivera LAN. Ange sedan
-serveradressen som visas i appens Host och port 9287. Använd HTTP,
-SSL av, Authentication av och standardvägen /transmission/rpc.
-Båda måste vara på samma privata IPv4-subnät. Skyddet bygger på
-IP-adress. Reservera adressen för mobilen. Trafiken är okrypterad och
-den tillåtna enheten kan ta bort filer. Vid behov tillåt TCP 9287
-bara från enhetens adress på privat nät i Windows-brandväggen.
-Vidarebefordra aldrig porten. Stäng av LAN för att byta enhet.
-Mobilappen hanterar Sunds torrentkö. Använd Sund för RSS och Plex.
+I Sund väljer du Inställningar > Transmission-app på LAN > Aktivera LAN.
+Välj hemnät om servern har flera nät. Vid uppgradering från 0.11
+måste LAN slås på igen för att ge åtkomst till hela nätet.
+I appen anger du serverns IP som Host, port 9287, SSL av,
+Authentication av och standardvägen /transmission/rpc.
+Alla enheter i det valda privata IPv4-subnätet får åtkomst utan
+godkännande. HTTP är okrypterat och alla på nätet kan radera filer.
+Använd endast betrott nät. Vid behov tillåt TCP 9287 från valt nät i
+Windows-brandväggen. Vidarebefordra aldrig portarna mot internet.
+Med LAN aktivt godtas HTTP för torrentkön också på 9285 och 9286
+om respektive port är aktiv. Sunds egen administration kräver TLS.
+Stäng av LAN för att stoppa all okrypterad RPC från nätet.
 
 Välj målmapp i 0.10
 Välj Annan mapp vid import, länkar, manuella RSS-val, Sök eller Flytta.

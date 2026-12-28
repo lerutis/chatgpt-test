@@ -2,15 +2,15 @@
 
 Fristående svensk torrentklient för Windows med RSS, automatisk uppackning och valfri Plex-koppling. Samma program styr en lokal dator eller en fjärrserver.
 
-## Sund 0.11 för Windows x64
+## Sund 0.12 för Windows x64
 
-[Hämta Sund 0.11 för Windows x64](https://github.com/lerutis/chatgpt-test/releases/download/sund-v0.11.0/Sund-0.11-Windows-x64.zip) · [Källkod till Transmission 4.1.5 och kontrollsummor](https://github.com/lerutis/chatgpt-test/releases/tag/sund-v0.11.0)
+[Hämta Sund 0.12 för Windows x64](https://github.com/lerutis/chatgpt-test/releases/download/sund-v0.12.0/Sund-0.12-Windows-x64.zip) · [Källkod till Transmission 4.1.5 och kontrollsummor](https://github.com/lerutis/chatgpt-test/releases/tag/sund-v0.12.0)
 
 Packa upp hela ZIP-filen och starta **Sund.exe**. Mappen **engine** måste ligga kvar bredvid programmet. Sund startar och stoppar sin egen Transmission-motor. Den har en egen kö och kräver ingen separat installation.
 
 **Vid uppgradering** behåll Sunds datamapp och använd samma Windows-konto. Torrents i externa Transmission ligger kvar där. Undvik att båda programmen skriver till samma filer. För tjänsteläge ska även mappen engine kopieras vid uppdatering.
 
-**Mobil på hemnätet** · Välj Inställningar → Transmission-app på LAN. Ange mobilens IPv4-adress och aktivera. I appen använder du serveradressen som visas, port 9287, SSL av och inloggning av. Standardvägen är `/transmission/rpc`. Trafiken är okrypterad. Reservera mobilens adress och använd bara på ett betrott nät. Adressen ger även rätt att ta bort filer.
+**Mobil på hemnätet** · Välj Inställningar → Transmission-app på LAN → Aktivera LAN. Välj hemnät om servern har flera nät. Ange serverns IP i appen, port 9287, SSL av och inloggning av. Standardvägen är `/transmission/rpc`. Alla på valt subnät kan styra kön och ta bort filer. Trafiken är okrypterad. Aktivera bara på ett betrott nät.
 
 ## Tidigare versioner
 
