@@ -61,7 +61,12 @@ jobs:
           if (!$status.AntivirusEnabled -or !$status.AMServiceEnabled) {
             throw 'Defender unavailable. No antivirus verdict.'
           }
-          Update-MpSignature
+          try { Update-MpSignature -UpdateSource MMPC -ErrorAction Stop }
+          catch { Write-Warning "Definition update reported an error. Rechecking Defender status. $_" }
+          Start-Sleep -Seconds 12
+          $status = Get-MpComputerStatus
+          Write-Host "Defender signature $($status.AntivirusSignatureVersion) updated $($status.AntivirusSignatureLastUpdated)"
+          if (!$status.AntivirusEnabled -or !$status.AMServiceEnabled) { throw 'Defender is not running' }
           $dir = Join-Path $env:RUNNER_TEMP 'sund-review'
           $archive = Get-Item sund/dist/*.zip
           Expand-Archive $archive.FullName -DestinationPath $dir
@@ -69,13 +74,17 @@ jobs:
           $expected = 'a1676d2f9916e51461920d183e4f2c5fd92cb0cb9329edd98308fb875640d5dc'
           if ($archive.Name -ne "Sund-0.10-Windows-x64.zip") { $expected = (Get-FileHash $exe).Hash }
           if ((Get-FileHash $exe).Hash -ne $expected) { throw "Unexpected executable" }
-          Start-MpScan -ScanType CustomScan -ScanPath $dir
+          $scanner = Join-Path $env:ProgramFiles 'Windows Defender/MpCmdRun.exe'
+          & $scanner -Scan -ScanType 3 -File $dir
+          $scanResult = $LASTEXITCODE
           $alerts = @(Get-MpThreatDetection | Where-Object { $_.Resources -like "*$dir*" })
           if ($alerts.Count) {
             Get-MpThreat | Select-Object ThreatName, ThreatID, IsActive
             throw 'Defender detection during review'
           }
+          if ($scanResult -ne 0) { throw "Scan failed or detection reported ($scanResult)" }
           if ((Get-FileHash $exe).Hash -ne $expected) { throw 'File missing or changed' }
+          if (!$status.AntivirusSignatureLastUpdated -or $status.AntivirusSignatureLastUpdated -lt (Get-Date).AddDays(-1)) { throw 'Definitions too old for release approval' }
       # Hold 0.10 until the reported detection has been reviewed.
       - if: hashFiles('sund/dist/Sund-0.10-Windows-x64.zip') == ''
         run: python windows-smoke.py
