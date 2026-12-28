@@ -210,6 +210,10 @@ func mobileRPC(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "Authentication required", 401)
 		return
 	}
+	forwardRPC(w, r, c, base, inc)
+}
+
+func forwardRPC(w http.ResponseWriter, r *http.Request, c Config, base, inc string) {
 	if r.Method != "POST" {
 		http.Error(w, "POST required", 405)
 		return
@@ -219,8 +223,8 @@ func mobileRPC(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "Request too large", 413)
 		return
 	}
-	b, ok = mobileRequest(b, base, inc)
-	if !ok || c.Port < 1 || c.Port > 65535 || c.Port >= 9284 && c.Port <= 9286 {
+	b, ok := mobileRequest(b, base, inc)
+	if !ok || c.Port < 1 || c.Port > 65535 || c.Port >= 9284 && c.Port <= 9287 {
 		http.Error(w, "Unsupported method or download directory", 403)
 		return
 	}

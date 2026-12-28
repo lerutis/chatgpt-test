@@ -1,9 +1,29 @@
-SUND 0.10 · WINDOWS x64 · TESTVERSION
+SUND 0.11 · WINDOWS x64 · TESTVERSION
 ====================================
 
-Sund är en fristående klient för Transmission 4.x med svensk vy.
+Sund är en fristående torrentklient med svensk vy.
 Samma Sund.exe används på servern och på den dator som fjärrstyr.
-Transmission och 7-Zip ingår inte. Programmet är osignerat.
+Transmission 4.1.5 ingår som egen motor. 7-Zip installeras separat
+för RAR/7z. Programmet är osignerat. Packa upp hela ZIP-filen.
+Starta bara Sund.exe. Mappen engine ska ligga bredvid Sund.exe.
+Sund använder en egen kö i Motor under Sunds datamapp. Extern
+Transmission styrs inte längre. Befintliga torrents lämnas där.
+Låt inte två klienter skriva till samma filer. Kontrollera gamla
+automatiska regler och målmappar vid uppgraderingen. Sund använder
+peer-port 51423. Den interna RPC-porten är lokal och väljs automatiskt.
+Avsluta med Ctrl+C i konsolen eller stoppa tjänsten för ordnad stängning.
+
+Vanlig Transmission-app på LAN
+I Sund väljer du Inställningar > Transmission-app på LAN. Ange
+mobilens IPv4-adress på ditt wifi och tryck Aktivera LAN. Ange sedan
+serveradressen som visas i appens Host och port 9287. Använd HTTP,
+SSL av, Authentication av och standardvägen /transmission/rpc.
+Båda måste vara på samma privata IPv4-subnät. Skyddet bygger på
+IP-adress. Reservera adressen för mobilen. Trafiken är okrypterad och
+den tillåtna enheten kan ta bort filer. Vid behov tillåt TCP 9287
+bara från enhetens adress på privat nät i Windows-brandväggen.
+Vidarebefordra aldrig porten. Stäng av LAN för att byta enhet.
+Mobilappen hanterar Sunds torrentkö. Använd Sund för RSS och Plex.
 
 Välj målmapp i 0.10
 Välj Annan mapp vid import, länkar, manuella RSS-val, Sök eller Flytta.
@@ -12,9 +32,9 @@ Sunds konto måste kunna se mappen och Transmission måste kunna skriva
 där. Valet påverkar bara markerade jobb. UNC-sökvägar stöds inte här.
 Transmission kan använda en separat temporär mapp under hämtningen.
 
-Android och andra Transmission-klienter
-1. Välj Inställningar > Android och andra Transmission-klienter >
-   Aktivera mobilåtkomst. Begränsa TCP 9286 till betrodda enheter på
+Alternativ med HTTPS
+1. Välj Inställningar > Alternativ med HTTPS >
+   Aktivera HTTPS. Begränsa TCP 9286 till betrodda enheter på
    privat nät eller VPN. Öppna ingen port mot internet.
 2. Använd serverns visade IP, port 9286, Use SSL (HTTPS), RPC path
    /transmission/rpc och Authentication required. User name är sund.
@@ -100,9 +120,9 @@ Prova sökningen utan token på fliken Discord. Anslut boten först
 efter att du valt en privat textkanal med betrodda deltagare.
 Testad med simulerade Discord- och Transmission-anrop. Verifiera
 åtkomst till dina egna RSS-källor och din kanal före användning.
-Vid uppgradering från 0.3–0.9, avsluta Sund, spara en säkerhetskopia av
+Vid uppgradering från 0.3–0.10, avsluta Sund, spara en säkerhetskopia av
 state.bin och starta nya Sund.exe i samma Windows-konto. För tjänst,
-stoppa tjänsten Sund, ersätt Sund.exe i %ProgramFiles%\Sund som
+stoppa tjänsten Sund, ersätt Sund.exe och mappen engine i %ProgramFiles%\Sund som
 administratör och starta tjänsten igen. Behåll datamappen.
 
 Börja här
@@ -114,13 +134,11 @@ Fjärråtkomst, diskspärr, uppackning, Plex och hastighetsstyrning
 är valbara. Befintliga inställningar från 0.2 läses vid uppgradering.
 
 På Windows-servern
-1. Kör Transmission och aktivera fjärråtkomst under Inställningar.
-   Låt 127.0.0.1 ansluta till RPC, normalt port 9091. Begränsa RPC
-   till lokala anslutningar och använd autentisering.
+1. Packa upp hela paketet i en egen mapp.
 2. Starta Sund.exe som vanlig användare. Edge öppnar appfönstret.
    Om du stänger det kan du öppna http://127.0.0.1:9284/ igen.
    Konsolfönstret måste vara igång för flöden och uppackning.
-3. Öppna Inställningar och fyll i RPC-uppgifterna om de behövs.
+3. Öppna Inställningar.
    Välj nedladdningsmappar för TV och film på servern. Testa först
    med en liten överföring som du har rätt att ladda ned.
 4. Lämna alternativ uppackningsmapp tom för uppackning bredvid arkivet.
@@ -132,8 +150,7 @@ Från en annan Windows-dator
 1. Aktivera fjärrstyrning i Sund på servern. Kopiera koden.
    Tillåt bara TCP 9285 från dina egna datorer i brandväggen på
    privat nät eller via VPN. Vidarebefordra inte portar på routern.
-2. Kör samma Sund.exe på den andra datorn. Transmission behövs bara
-   på servern. Klicka på datornamnet nere till vänster, ange serverns
+2. Kör samma Sund.exe på den andra datorn.  Klicka på datornamnet nere till vänster, ange serverns
    namn eller IP utan port och klistra in koden. Välj Anslut.
 3. Kontrollera datornamnet före ändringar. Samma vyer, kommandon och
    inställningar används i båda lägen. Filer som väljs i .torrent-
@@ -166,13 +183,12 @@ Valfri Windows-tjänst på servern
    rättigheter för att öppna den redan körande tjänsten.
    Programmet ligger i %ProgramFiles%\Sund. Skydda hela datamappen
    %ProgramData%\SundService inklusive dess lokala nyckel access.key.
-   Konfigurera RPC och flöden i tjänsten. Föregående användares
+   Konfigurera mappar och flöden i tjänsten. Föregående användares
    inställningar importeras inte till ett annat Windows-konto.
-3. Ge LocalService läsrätt på hämtade filer och ändringsrätt bara
-   där uppackning ska få skriva. Välj lokala enheter. Mappade
+3. Ge LocalService ändringsrätt till mapparna för nedladdning
+   och uppackning. Välj lokala enheter. Mappade
    nätverksenheter i användarsessionen fungerar inte säkert i tjänsten.
-   Transmission måste också vara igång före inloggning om du vill
-   kunna ladda ned direkt efter omstart. Plex måste vara igång för
+   Sund startar sin egen motor. Plex måste vara igång för
    att synka eller styra hastigheten utifrån uppspelningar.
 4. Avinstallera från samma PowerShell-mapp som administratör med
       .\Avinstallera-tjanst.ps1

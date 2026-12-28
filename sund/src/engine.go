@@ -60,6 +60,8 @@ type Job struct {
 	Issues            []string
 }
 type Data struct {
+	LAN                       LANConfig
+	EngineKey                 string
 	Mobile                    MobileConfig
 	Sites                     map[int]bool
 	Catalog                   CatalogConfig
@@ -121,7 +123,7 @@ func callRPC(c Config, session *string, method string, args M, out any) error {
 		}
 		r, e := local.Do(req)
 		if e != nil {
-			return errors.New("Ingen kontakt. Aktivera fjärråtkomst i Transmission och kontrollera porten.")
+			return errors.New("Ingen kontakt med Sunds motor. Starta om Sund på servern.")
 		}
 		defer r.Body.Close()
 		if r.StatusCode == 409 {

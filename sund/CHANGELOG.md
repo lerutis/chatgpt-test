@@ -1,5 +1,11 @@
 # Versionshistorik
 
+## 0.11.0 · Testversion
+
+- Sund startar en medföljande Transmission 4.1.5 med separat datamapp, kö och lokal RPC. Extern Transmission lämnas orörd.
+- LAN-läge för en vald IPv4-adress utan lösenord eller certifikat. HTTPS finns kvar som alternativ.
+- Windows-test för en pausad torrent och omstart av motorn.
+
 ## 0.10.0 · Testversion
 
 - Annan mapp per hämtning och flytt, med serverbläddring även i fjärrsession.

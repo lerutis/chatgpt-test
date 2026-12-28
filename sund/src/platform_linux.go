@@ -16,3 +16,7 @@ func registerOpen(remove bool) error                 { return errBad }
 
 func startSiteDesktop(string) {}
 func siteDesktop(bool)        {}
+
+func engineStart() error        { return nil }
+func engineClose(graceful bool) {}
+func engineSmoke() error        { return errBad }

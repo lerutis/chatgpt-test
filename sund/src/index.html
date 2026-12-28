@@ -31,7 +31,7 @@ body.dragging #fileDrop{display:flex}
 #results{margin-top:18px}#results b{overflow-wrap:anywhere}
 #siteList .row{gap:12px;padding:22px 18px}#siteList .fill{min-width:195px}#siteList small{display:block;margin-top:6px;color:#42596b}#siteList button{font-size:13px}#setup summary{font-weight:400;font-size:12px;color:#567180}aside{overflow:auto}
 </style>
-<aside><b class="brand"><svg viewBox="0 0 28 28" style="stroke:#102839;stroke-width:3"><path d="M4 12 Q9 5 14 11 T24 10 M4 19 Q9 12 14 18 T24 17"/></svg>Sund</b><div class="cap">Bibliotek</div><div id="nav" style="display:contents"></div><div class="fill"></div><button id="session" onclick="sessionDialog()"></button><small style="padding:6px 12px">Sund 0.10 · Transmission</small></aside>
+<aside><b class="brand"><svg viewBox="0 0 28 28" style="stroke:#102839;stroke-width:3"><path d="M4 12 Q9 5 14 11 T24 10 M4 19 Q9 12 14 18 T24 17"/></svg>Sund</b><div class="cap">Bibliotek</div><div id="nav" style="display:contents"></div><div class="fill"></div><button id="session" onclick="sessionDialog()"></button><small style="padding:6px 12px">Sund 0.11 · Egen motor</small></aside>
 <div id="fileDrop"><b>Släpp för att lägga till</b><small>Välj mapp och bekräfta i nästa steg</small></div><main><header><h1 id="heading"></h1><div id="actions" class="row"></div></header><div class="warn" id="notice" onclick="if(s)go(3);else sessionDialog()"></div><div id="tools" class="bar"></div><div id="content"></div></main><dialog id="modal"></dialog><div id="toast" hidden></div>
 <script>
 if(location.hash.length===44){sessionStorage.setItem('sundKey',location.hash.slice(1));history.replaceState(null,'','/')}
@@ -454,6 +454,22 @@ async function browse(id,dir=''){
  for(let p of (dir?[r.Parent,...r.Paths]:r.Paths)){let b=document.createElement('button');b.type='button';b.className='wide';b.style.textAlign='left';b.textContent=dir&&p===r.Parent?'↑ Upp en nivå':p;b.onclick=()=>browse(id,p);$('dirs').appendChild(b)}
  }catch(e){if($('modal').open)$('err').textContent=e.message;else toast(e.message)}
 }
+function lanPanel(){
+ const l=s.LAN
+ if(!l)return ''
+ return `<section class="panel pad" id="lanPanel">
+ <div class="bar"><h2>Transmission-app på LAN</h2><span class="pill">${l.Enabled?'Aktiv':'Avstängd'}</span></div>
+ <p>Styr Sunds kö från mobilen. Ingen kod, inloggning eller certifikat behövs.</p>
+ ${l.Enabled?`<div class="grid"><div><small>Server / Host</small><h2>${esc(l.Server)}</h2></div><div><small>Port</small><h2>9287</h2></div></div>
+ <p>HTTP · SSL av · Authentication av · <code>/transmission/rpc</code></p>
+ <div class="bar"><b>Tillåten adress · ${esc(l.Client)}</b><button onclick="setLan(false)">Stäng av LAN</button></div>`:
+ `<p class="warn">${esc(l.Error||'')}</p><div class="bar"><label class="fill">Mobilens IPv4-adress på ditt wifi<input id="lanIP" placeholder="Exempelvis 192.168.1.42" value="${esc(l.Client)}"></label><button class="primary" onclick="setLan(true)">Aktivera LAN</button></div>`}
+ <small>Endast på betrott hemnät. Trafiken är okrypterad. Enheten med den valda IP-adressen kan även radera filer. Reservera adressen i routern och öppna aldrig porten mot internet.</small></section>`
+}
+async function setLan(Enable){
+ const Value=Enable?val('lanIP'):''
+ if(await run('lan',{Enable,Value}))$('lanPanel')?.scrollIntoView({block:'center'})
+}
 function remotePanel(){
  const m=s.Mobile
  const host=esc(s.Host)
@@ -464,13 +480,13 @@ function remotePanel(){
  <small>Koden ger full kontroll över Sund. Håll den privat. Stäng av och aktivera igen för att byta kod.</small>`:`<p>Aktivera på datorn som kör Transmission. Då skapar Sund en parkopplingskod som du använder i Sund på en annan dator.</p><button onclick="run('remote',{Enable:true})">Aktivera fjärrstyrning</button>`}
  <p class="sub">TCP 9285 · privat nät eller VPN</p>
  <button class="link" onclick="sessionDialog()">Byt session · anslut till en annan dator</button></section>
- ${!m?'':`<section class="panel pad" id="mobilePanel"><div class="bar"><h2>Android och andra Transmission-klienter</h2><span class="pill">${m.Enabled?'Aktiv':'Avstängd'}</span></div>
+ ${!m?'':`<section class="panel pad" id="mobilePanel"><div class="bar"><h2>Avancerat · Transmission-app med HTTPS</h2><span class="pill">${m.Enabled?'Aktiv':'Avstängd'}</span></div>
  <p>Styr överföringar med en app som stöder HTTPS och eget servercertifikat. Anslutningen har ett eget lösenord och ger även rätt att ta bort filer.</p>
  <p class="warn">${esc(m.Error)}</p>
  ${m.Enabled?`<div class="grid"><div><small>Server · välj en adress</small><b class="path" style="display:block">${esc((m.IPs||[]).join(' · ')||s.Host)}</b></div><div><small>Port</small><b>9286 · HTTPS</b></div><div><small>RPC-sökväg</small><b>/transmission/rpc</b></div><div><small>Användarnamn</small><b>sund</b></div></div>
  <p>Importera certifikatet som <b>Server certificate</b> i appen. Porten ska bara vara tillgänglig på ditt privata nät eller VPN.</p>
- <div class="row"><button onclick="saveCert()">Hämta servercertifikat</button><button onclick="mobilePassword()">Visa lösenord</button><button onclick="togglePhone(false)">Stäng av mobilåtkomst</button></div>
- <small>Stänger du av mobilåtkomst blir lösenord och certifikat ogiltiga.</small>`:`<button onclick="togglePhone(true)">Aktivera mobilåtkomst</button><small>HTTPS · TCP 9286 · privat nät eller VPN</small>`}</section>`}`
+ <div class="row"><button onclick="saveCert()">Hämta servercertifikat</button><button onclick="mobilePassword()">Visa lösenord</button><button onclick="togglePhone(false)">Stäng av HTTPS</button></div>
+ <small>Stänger du av mobilåtkomst blir lösenord och certifikat ogiltiga.</small>`:`<button onclick="togglePhone(true)">Aktivera HTTPS</button><small>HTTPS · TCP 9286 · privat nät eller VPN</small>`}</section>`}`
 }
 function saveCert(){
  const a=document.createElement('a')
@@ -504,9 +520,10 @@ async function copyCode(){
 
 function settings(){
  let c=s.Config
- $('content').innerHTML='<form id="settings"><div class="panel pad"><h2>Lokal Transmission · '+esc(s.Host)+'</h2><small>Sund ansluter till Transmission på den här servern via 127.0.0.1. För att ansluta från en annan dator eller mobil, se Fjärrstyrning längre ned.</small><div class="grid">'+field('port','RPC-port',c.Port,'number')+field('interval','Flöden · minuter',c.Interval,'number')+field('user','Användare',c.User)+field('password','Lösenord','','password','Tomt behåller sparat lösenord')+'</div></div><div class="panel pad"><h2>Servermappar</h2><small>Film och TV använder sin egen mapp eller den gemensamma. Standard använder den gemensamma mappen om du har angett en.</small><p class="path">Transmission · '+esc(s.DefaultDir||'Okänd standardmapp')+'<br>Pågående hämtningar · '+esc(s.IncompleteDir||'Ingen separat mapp rapporterad')+'</p>'+field('base','Gemensam nedladdningsmapp',c.Base)+'<div class="grid">'+field('tv','TV-serier',c.TV,'text','D:\\TV')+field('film','Film',c.Film,'text','D:\\Film')+'</div>'+box('unpack','Packa upp nya färdiga nedladdningar',c.Unpack)+'<div class="grid">'+field('output','Alternativ uppackningsmapp',c.Output,'text','Tomt = bredvid varje arkiv')+field('delay','Fördröjning · sekunder',c.Delay,'number')+'</div><small>Lämna mappen tom för att packa upp bredvid arkivet. ZIP ingår. '+(s.Seven?'7-Zip hittades.':'Installera 7-Zip för RAR och 7z.')+' Plex-kontrollen varnar bara och ändrar inga original.</small></div>'+advanced(c)+'<div class="bar"><button class="primary">Spara inställningar</button></div></form>'+remotePanel()
+ const engine=s.LAN?'<h2>Sunds egen motor · '+esc(s.Host)+'</h2><small>Transmission 4.1.5 ingår. Sund använder en egen kö och egna inställningar.</small>':'<h2>Äldre Sund-server · '+esc(s.Host)+'</h2><small>Uppdatera servern för egen motor och LAN-läge.</small>'
+ $('content').innerHTML=lanPanel()+'<form id="settings"><div class="panel pad">'+engine+field('interval','Flöden · minuter',c.Interval,'number')+'</div><div class="panel pad"><h2>Servermappar</h2><small>Film och TV använder sin egen mapp eller den gemensamma. Standard använder den gemensamma mappen om du har angett en.</small><p class="path">Transmission · '+esc(s.DefaultDir||'Okänd standardmapp')+'<br>Pågående hämtningar · '+esc(s.IncompleteDir||'Ingen separat mapp rapporterad')+'</p>'+field('base','Gemensam nedladdningsmapp',c.Base)+'<div class="grid">'+field('tv','TV-serier',c.TV,'text','D:\\TV')+field('film','Film',c.Film,'text','D:\\Film')+'</div>'+box('unpack','Packa upp nya färdiga nedladdningar',c.Unpack)+'<div class="grid">'+field('output','Alternativ uppackningsmapp',c.Output,'text','Tomt = bredvid varje arkiv')+field('delay','Fördröjning · sekunder',c.Delay,'number')+'</div><small>Lämna mappen tom för att packa upp bredvid arkivet. ZIP ingår. '+(s.Seven?'7-Zip hittades.':'Installera 7-Zip för RAR och 7z.')+' Plex-kontrollen varnar bara och ändrar inga original.</small></div>'+advanced(c)+'<div class="bar"><button class="primary">Spara inställningar</button></div></form>'+remotePanel()
  for(let id of ['base','tv','film','output']){let b=document.createElement('button');b.type='button';b.className='link';b.textContent='Bläddra på servern';b.onclick=e=>{e.preventDefault();browse(id)};$(id).after(b)}
- $('settings').onsubmit=e=>{e.preventDefault();run('config',{Config:{...advancedValues(),Port:+val('port'),Interval:+val('interval'),Delay:+val('delay'),User:val('user'),Password:$('password').value,Unpack:$('unpack').checked,Output:val('output'),Base:val('base'),TV:val('tv'),Film:val('film')}},'Inställningarna sparades')}
+ $('settings').onsubmit=e=>{e.preventDefault();run('config',{Config:{...advancedValues(),Port:c.Port,Interval:+val('interval'),Delay:+val('delay'),User:val('user'),Password:$('password').value,Unpack:$('unpack').checked,Output:val('output'),Base:val('base'),TV:val('tv'),Film:val('film')}},'Inställningarna sparades')}
 }
 function ruleRow(r={}){
  let el=document.createElement('div')

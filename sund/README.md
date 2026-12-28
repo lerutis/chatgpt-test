@@ -1,8 +1,18 @@
 # Sund
 
-Svensk Windows-klient för Transmission 4.x med RSS, automatisk uppackning och valfri Plex-koppling. Samma program styr en lokal dator eller en fjärrserver.
+Fristående svensk torrentklient för Windows med RSS, automatisk uppackning och valfri Plex-koppling. Samma program styr en lokal dator eller en fjärrserver.
 
-## Nedladdningar för Windows x64
+## Sund 0.11 för Windows x64
+
+[Hämta Sund 0.11 för Windows x64](https://github.com/lerutis/chatgpt-test/releases/download/sund-v0.11.0/Sund-0.11-Windows-x64.zip) · [Källkod till Transmission 4.1.5 och kontrollsummor](https://github.com/lerutis/chatgpt-test/releases/tag/sund-v0.11.0)
+
+Packa upp hela ZIP-filen och starta **Sund.exe**. Mappen **engine** måste ligga kvar bredvid programmet. Sund startar och stoppar sin egen Transmission-motor. Den har en egen kö och kräver ingen separat installation.
+
+**Vid uppgradering** behåll Sunds datamapp och använd samma Windows-konto. Torrents i externa Transmission ligger kvar där. Undvik att båda programmen skriver till samma filer. För tjänsteläge ska även mappen engine kopieras vid uppdatering.
+
+**Mobil på hemnätet** · Välj Inställningar → Transmission-app på LAN. Ange mobilens IPv4-adress och aktivera. I appen använder du serveradressen som visas, port 9287, SSL av och inloggning av. Standardvägen är `/transmission/rpc`. Trafiken är okrypterad. Reservera mobilens adress och använd bara på ett betrott nät. Adressen ger även rätt att ta bort filer.
+
+## Tidigare versioner
 
 > [!WARNING]
 > **Sund 0.10 är under utredning.** Windows har rapporterat en trojan i Sund.exe. [Kontrollbygget på GitHub](https://github.com/lerutis/chatgpt-test/actions/runs/52266289169) gav samma EXE-fil och Defender hittade inga hot där. Orsaken till larmet är fortfarande okänd. Avvakta med att köra 0.10 och behåll flaggade filer i karantän.
@@ -46,12 +56,12 @@ Använd `!film Titel`, `!tv Titel` eller `!sök Titel` i en privat kanal. Vanlig
 ## Kom igång
 
 1. Hämta Windows-paketet via länken ovan och packa upp det. Det innehåller en osignerad testversion.
-2. Aktivera RPC i Transmission på servern och tillåt anslutningar från 127.0.0.1. Standardporten är 9091.
-3. Kör Sund.exe. Ange RPC-uppgifterna under Inställningar och välj servermappar för film och TV.
+2. Kontrollera att mappen engine finns bredvid Sund.exe.
+3. Kör Sund.exe. Öppna Inställningar och välj servermappar för film och TV.
 4. Lägg till ett RSS-flöde och prova manuella val innan du aktiverar regler. Första hämtningen används som baslinje.
 5. För fjärrstyrning aktiverar du funktionen på servern. Öppna samma program på den andra datorn och välj Byt session.
 
-Använd ett privat nät eller VPN. Skydda parkopplingskoden som ett administratörslösenord. Läs [guiden](LAS-MIG.txt) innan du installerar den valfria Windows-tjänsten. Transmission och 7-Zip installeras separat.
+Använd ett privat nät eller VPN. Skydda parkopplingskoden som ett administratörslösenord. Läs [guiden](LAS-MIG.txt) innan du installerar den valfria Windows-tjänsten. 7-Zip installeras separat för RAR och 7z.
 
 ## Bygg från källkod
 

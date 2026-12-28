@@ -119,6 +119,12 @@ func readData() error {
 var asService bool
 
 func main() {
+	if len(os.Args) == 2 && os.Args[1] == "--engine-smoke" {
+		if err := engineSmoke(); err != nil {
+			panic(err)
+		}
+		return
+	}
 	if len(os.Args) == 2 && (os.Args[1] == "--site-desktop" || os.Args[1] == "--site-smoke") {
 		siteDesktop(os.Args[1] == "--site-smoke")
 		return
@@ -145,7 +151,7 @@ func main() {
 	go func() { <-stop; finish(); os.Exit(0) }()
 	runApp(filepath.Join(dir, "Sund"), nil)
 }
-func finish() { mu.Lock(); defer mu.Unlock(); restoreLimit(); save() }
+func finish() { mu.Lock(); defer mu.Unlock(); restoreLimit(); save(); engineClose(true) }
 
 type Volume struct {
 	Path  string

@@ -16,6 +16,7 @@ foreach ($path in @($root,$data)) {
 }
 & icacls.exe $data /inheritance:r /grant:r '*S-1-5-18:(OI)(CI)F' '*S-1-5-32-544:(OI)(CI)F' '*S-1-5-19:(OI)(CI)M' "*${owner}:(OI)(CI)RX" | Out-Null
 if ($LASTEXITCODE -ne 0) { throw 'Kunde inte skydda datamappen.' }
+Copy-Item -LiteralPath (Join-Path $PSScriptRoot "engine") -Destination $root -Recurse -Force
 Copy-Item -LiteralPath (Join-Path $PSScriptRoot 'Sund.exe') -Destination $binary -Force
 $command = '"' + $binary + '" --service'
 $result = Invoke-CimMethod -ClassName Win32_Service -MethodName Create -Arguments @{

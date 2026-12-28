@@ -284,6 +284,7 @@ func handle(w http.ResponseWriter, r *http.Request, password string, here bool) 
 			payload["Catalog"] = M{"Enabled": d.Catalog.Key != "", "Sources": activeSources()}
 			payload["Sites"] = siteState()
 			payload["Mobile"] = mobileInfo()
+			payload["LAN"] = M{"Server": d.LAN.Server, "Client": d.LAN.Client, "Enabled": lanServer != nil, "Error": lanError}
 			payload["Pair"] = pairing
 			payload["ServerError"] = serverError
 		}
@@ -306,17 +307,21 @@ func handle(w http.ResponseWriter, r *http.Request, password string, here bool) 
 		return
 	}
 	revision++
+	oldLAN := lanServer
 	oldBot := d.Discord
 	oldMobile := d.Mobile
 	e = action(q)
 	if e == nil {
-		logEvent("Klient", map[string]string{"mobile": "Inställningar för Transmission-klienter ändrade", "move": "Flytt begärd i Transmission", "discord": "Discord-inställningar sparade", "config": "Inställningar sparade", "select": "RSS-val skickat", "feed": "Flöde sparat", "delete": "Flöde borttaget", "refresh": "Uppdatering begärd", "remote": "Fjärråtkomst ändrad", "ignore": "Träff ignorerad", "start": "Start begärd", "stop": "Paus begärd", "verify": "Verifiering begärd", "remove": "Borttagen från kön", "link": "Länk tillagd", "file": "Torrentfil tillagd", "unpack": "Uppackning beställd", "plex": "Plex-synk begärd"}[q.Action])
+		logEvent("Klient", map[string]string{"lan": "LAN-inställningar ändrade", "mobile": "Inställningar för Transmission-klienter ändrade", "move": "Flytt begärd i Transmission", "discord": "Discord-inställningar sparade", "config": "Inställningar sparade", "select": "RSS-val skickat", "feed": "Flöde sparat", "delete": "Flöde borttaget", "refresh": "Uppdatering begärd", "remote": "Fjärråtkomst ändrad", "ignore": "Träff ignorerad", "start": "Start begärd", "stop": "Paus begärd", "verify": "Verifiering begärd", "remove": "Borttagen från kön", "link": "Länk tillagd", "file": "Torrentfil tillagd", "unpack": "Uppackning beställd", "plex": "Plex-synk begärd"}[q.Action])
 	} else {
 		logEvent("Fel", e.Error())
 		save()
 	}
 	if e == nil {
 		e = save()
+	}
+	if q.Action == "lan" && e != nil && q.Enable && oldLAN == nil && lanServer != nil {
+		lanToggle(false, "")
 	}
 	if q.Action == "mobile" && e != nil && oldMobile.Password == "" && mobileServer != nil {
 		mobileToggle(false)
@@ -345,6 +350,8 @@ func action(q Request) error {
 			return e
 		}
 		d.Discord = c
+	case "lan":
+		return lanToggle(q.Enable, q.Value)
 	case "mobile":
 		return mobileToggle(q.Enable)
 	case "remote":
@@ -360,6 +367,9 @@ func action(q Request) error {
 		plexTick()
 	case "config":
 		c := q.Config
+		if d.EngineKey != "" {
+			c.Port, c.User, c.Password = d.Config.Port, d.Config.User, d.EngineKey
+		}
 		if c.PlexToken == "" {
 			c.PlexToken = d.Config.PlexToken
 		}
@@ -585,6 +595,20 @@ func runApp(dir string, ready chan bool) {
 			d.History[k] = "Fel · avbruten"
 		}
 	}
+	if e = engineStart(); e != nil {
+		if !asService {
+			reportOpenError(e)
+		}
+		fmt.Println(e)
+		l.Close()
+		return
+	}
+	defer engineClose(true)
+	if d.LAN.Client != "" {
+		if err := lanStart(d.LAN); err != nil {
+			lanError = err.Error()
+		}
+	}
 	if d.Mobile.Password != "" {
 		if err := mobileListen(d.Mobile); err != nil {
 			mobileError = err.Error()
@@ -595,7 +619,7 @@ func runApp(dir string, ready chan bool) {
 			serverError = e.Error()
 		}
 	}
-	logEvent("System", "Sund 0.10 startad")
+	logEvent("System", "Sund 0.11 startad")
 	if e = save(); e != nil {
 		panic(e)
 	}
