@@ -6,10 +6,58 @@ on:
   pull_request:
     paths: ["sund/**", ".github/workflows/sund.yml"]
   workflow_dispatch:
+    inputs:
+      scan_only:
+        description: "Skanna publicerade Sund-paket utan att köra dem"
+        type: boolean
+        default: false
 permissions:
   contents: read
 jobs:
+  rescan:
+    if: inputs.scan_only || startsWith(github.event.head_commit.message, '[sund-rescan]')
+    runs-on: windows-latest
+    timeout-minutes: 8
+    steps:
+      - name: Check published files without running them
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          try { Update-MpSignature -UpdateSource MMPC -ErrorAction Stop }
+          catch { Write-Warning "Signature update returned an error. Rechecking status." }
+          Start-Sleep -Seconds 15
+          $status = Get-MpComputerStatus
+          Write-Host "Definitions $($status.AntivirusSignatureVersion) from $($status.AntivirusSignatureLastUpdated)"
+          if (!$status.AntivirusEnabled -or !$status.AMServiceEnabled) { throw 'Defender unavailable' }
+          $scanner = Join-Path $env:ProgramFiles 'Windows Defender/MpCmdRun.exe'
+          $items = @(
+            @{ v='0.9'; hash='8e3578e5a04ef564bf793e9b67504354e776cc7d14212688173dc6e21a29c7cf'; base='https://raw.githubusercontent.com/lerutis/chatgpt-test/535e86d25a0d08df66e5e2cc24d9014f94afb106/sund/downloads' },
+            @{ v='0.12'; hash='49c2da0992c0f5c0aabaad811884af6f5a2544ffa69f69b5fbccc459e5dcb9b0'; base='https://github.com/lerutis/chatgpt-test/releases/download/sund-v0.12.0' }
+          )
+          $failed = $false
+          foreach ($item in $items) {
+            $v = $item.v
+            $dir = Join-Path $env:RUNNER_TEMP "sund-check-$v"
+            try {
+              $url = "$($item.base)/Sund-$v-Windows-x64.zip"
+              Invoke-WebRequest -Uri $url -OutFile "$dir.zip"
+              if ((Get-FileHash "$dir.zip").Hash -ne $item.hash) { throw "Hash mismatch $v" }
+              Write-Host "Verified archive $v"
+              Expand-Archive "$dir.zip" -DestinationPath $dir
+              $before = (Get-FileHash "$dir/Sund.exe").Hash
+              Write-Host "Sund $v SHA256 $before"
+              & $scanner -Scan -ScanType 3 -File $dir
+              if ($LASTEXITCODE -ne 0 -or (Get-FileHash "$dir/Sund.exe").Hash -ne $before) { throw "Scan failed or detection for $v" }
+            } catch { $failed = $true; Write-Warning "Version $v - $_" }
+          }
+          $alerts = @(Get-MpThreatDetection | Where-Object { $_.Resources -like '*sund-check-*' })
+          if ($alerts.Count) {
+            Get-MpThreat | Select-Object ThreatName, ThreatID, IsActive | Format-Table
+            throw 'Defender reported a detection'
+          }
+          if ($failed -or !$status.AntivirusSignatureLastUpdated -or $status.AntivirusSignatureLastUpdated -lt (Get-Date).AddDays(-1)) { throw 'Review failed or definitions out of date' }
   build:
+    if: ${{ !inputs.scan_only && !startsWith(github.event.head_commit.message, '[sund-rescan]') }}
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
