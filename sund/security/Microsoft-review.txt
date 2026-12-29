@@ -1,0 +1,14 @@
+Microsoft Defender Antivirus review request
+Product: Sund 0.12 for Windows x64, unsigned test release
+Reported on: 2026-12-29
+File for review: Sund.exe from the original Sund-0.12-Windows-x64.zip
+File SHA-256: 1bb535c34f141810aa99ab115aa548a87e3f21d9d299e08210012ae13020ad9d
+Archive SHA-256: 49c2da0992c0f5c0aabaad811884af6f5a2544ffa69f69b5fbccc459e5dcb9b0
+Release: https://github.com/lerutis/chatgpt-test/releases/tag/sund-v0.12.0
+Source: https://github.com/lerutis/chatgpt-test/tree/535e86d25a0d08df66e5e2cc24d9014f94afb106/sund
+
+Please investigate a possible incorrect detection. Defender identified Sund.exe inside the downloaded ZIP as a Trojan on the user's Windows computer. We do not yet know whether the running process was stopped. A separate Microsoft Defender scan of the extracted release on a GitHub-hosted Windows runner with definitions 1.469.17.0 reported no threats. The update attempt returned an error, so we cannot assume the same definitions or cloud verdict as the user's device.
+
+Sund is a Go desktop client that starts the bundled Transmission daemon with its own local profile. It uses a local web interface, optional RPC for other devices on the LAN, WebView2 for site sign-ins, optional Discord and RSS integration, and optional 7-Zip extraction. Service installation is separate. A clean rebuild using the released source and Go 1.26.5 reproduced the exact Sund.exe SHA-256 above. The file is unsigned. Please assess the original binary and advise whether the detection is correct.
+
+The exact detection name and the definition version at detection should be supplied from the affected endpoint where available. Do not infer the detection name from unrelated history entries.

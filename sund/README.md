@@ -4,6 +4,9 @@ Fristående svensk torrentklient för Windows med RSS, automatisk uppackning och
 
 ## Sund 0.12 för Windows x64
 
+> [!WARNING]
+> Windows Defender har flaggat Sund.exe i versionerna 0.9 och 0.12. Orsaken är inte fastställd. Avvakta med installation och körning. [Säkerhetsgranskning och underlag för Microsoft](security/README.md).
+
 [Hämta Sund 0.12 för Windows x64](https://github.com/lerutis/chatgpt-test/releases/download/sund-v0.12.0/Sund-0.12-Windows-x64.zip) · [Källkod till Transmission 4.1.5 och kontrollsummor](https://github.com/lerutis/chatgpt-test/releases/tag/sund-v0.12.0)
 
 Packa upp hela ZIP-filen och starta **Sund.exe**. Mappen **engine** måste ligga kvar bredvid programmet. Sund startar och stoppar sin egen Transmission-motor. Den har en egen kö och kräver ingen separat installation.

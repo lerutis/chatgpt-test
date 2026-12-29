@@ -14,6 +14,38 @@ on:
 permissions:
   contents: read
 jobs:
+  audit:
+    if: startsWith(github.event.head_commit.message, '[sund-review]')
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: sund/src/go.mod
+          cache-dependency-path: sund/src/go.sum
+      - name: Review Windows source without publishing a binary
+        working-directory: sund/src
+        run: |
+          set -euo pipefail
+          go version
+          go mod verify
+          GOOS=windows GOARCH=amd64 go vet ./...
+          go test -race -count=1 ./...
+          go install golang.org/x/vuln/cmd/govulncheck@v1.11.0
+          GOOS=windows GOARCH=amd64 "$(go env GOPATH)/bin/govulncheck" ./...
+  review-tools:
+    if: startsWith(github.event.head_commit.message, '[sund-review]')
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - run: ./sund/security/Test-Review.ps1
+        shell: pwsh
+      - run: ./sund/security/Test-Review.ps1
+        shell: powershell
   rescan:
     if: inputs.scan_only || startsWith(github.event.head_commit.message, '[sund-rescan]')
     runs-on: windows-latest
@@ -57,7 +89,7 @@ jobs:
           }
           if ($failed -or !$status.AntivirusSignatureLastUpdated -or $status.AntivirusSignatureLastUpdated -lt (Get-Date).AddDays(-1)) { throw 'Review failed or definitions out of date' }
   build:
-    if: ${{ !inputs.scan_only && !startsWith(github.event.head_commit.message, '[sund-rescan]') }}
+    if: ${{ !inputs.scan_only && !startsWith(github.event.head_commit.message, '[sund-review]') && !startsWith(github.event.head_commit.message, '[sund-rescan]') }}
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -89,6 +121,8 @@ jobs:
           path: sund/dist/*
           if-no-files-found: error
   windows:
+    outputs:
+      verified: ${{ steps.publisher.outputs.verified }}
     if: github.event_name != 'pull_request'
     runs-on: windows-latest
     needs: build
@@ -134,6 +168,20 @@ jobs:
           if ($scanResult -ne 0) { throw "Scan failed or detection reported ($scanResult)" }
           if ((Get-FileHash $exe).Hash -ne $expected) { throw 'File missing or changed' }
           if (!$status.AntivirusSignatureLastUpdated -or $status.AntivirusSignatureLastUpdated -lt (Get-Date).AddDays(-1)) { throw 'Definitions too old for release approval' }
+      - name: Verify the publisher of the scanned release candidate
+        id: publisher
+        shell: pwsh
+        env:
+          CERT_SHA256: ${{ vars.SUND_PUBLISHER_CERT_SHA256 }}
+        run: |
+          $ErrorActionPreference = 'Stop'
+          if (!$env:CERT_SHA256) {
+            Write-Warning "No publisher configured. Publication is on hold."
+            exit 0
+          }
+          $exe = Join-Path $env:RUNNER_TEMP 'sund-review/Sund.exe'
+          ./sund/security/Verify-Publisher.ps1 -File $exe -PublisherCertSHA256 $env:CERT_SHA256
+          'verified=true' >> $env:GITHUB_OUTPUT
       # Hold 0.10 until the reported detection has been reviewed.
       - if: hashFiles('sund/dist/Sund-0.10-Windows-x64.zip') == ''
         run: python windows-smoke.py
@@ -141,7 +189,7 @@ jobs:
           SUND_RUNNER: ${{ runner.environment }}
         working-directory: sund
   release:
-    if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request' && github.repository == 'lerutis/chatgpt-test'
+    if: needs.windows.outputs.verified == 'true' && github.ref == 'refs/heads/main' && github.event_name != 'pull_request' && github.repository == 'lerutis/chatgpt-test'
     needs: [build, windows]
     runs-on: ubuntu-latest
     permissions:
@@ -162,5 +210,5 @@ jobs:
           sha256sum -c SHA256SUMS.txt
           if test -f Sund-0.10-Windows-x64.zip; then echo "0.10 on hold"; exit 0; fi
           if ! gh release view sund-v0.12.0 >/dev/null 2>&1; then
-            gh release create sund-v0.12.0 Sund-0.12-Windows-x64.zip transmission-4.1.5.tar.xz SHA256SUMS.txt --target "$GITHUB_SHA" --prerelease --title "Sund 0.12.0 · Windows x64" --notes "Osignerad testversion. Hämta Sund-0.12-Windows-x64.zip under Assets. Egen motor baserad på Transmission 4.1.5. Packa upp hela ZIP-filen. Befintliga överföringar i externa Transmission lämnas kvar där. Se DISCORD.md och LAS-MIG.txt före installation."
+            gh release create sund-v0.12.0 Sund-0.12-Windows-x64.zip transmission-4.1.5.tar.xz SHA256SUMS.txt --target "$GITHUB_SHA" --prerelease --title "Sund 0.12.0 · Windows x64" --notes "Testversion med verifierad utgivarsignatur för Sund.exe. Hämta Sund-0.12-Windows-x64.zip under Assets. Egen motor baserad på Transmission 4.1.5. Packa upp hela ZIP-filen. Befintliga överföringar i externa Transmission lämnas kvar där. Se DISCORD.md och LAS-MIG.txt före installation."
           fi
