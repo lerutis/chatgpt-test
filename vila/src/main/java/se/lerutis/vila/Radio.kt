@@ -81,7 +81,7 @@ class Radio : MediaSessionService(), Player.Listener {
     }
     override fun onMediaItemTransition(mediaItem: MediaItem?, reason: Int) {
         last = mediaItem?.mediaId.orEmpty()
-        if (reason == Player.MEDIA_ITEM_TRANSITION_REASON_AUTO && clock.end) {
+        if (clock.end && (reason == Player.MEDIA_ITEM_TRANSITION_REASON_AUTO || reason == Player.MEDIA_ITEM_TRANSITION_REASON_SEEK)) {
             player.pause()
             arm(0)
         }
