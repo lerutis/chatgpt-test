@@ -53,6 +53,11 @@ func destination(kind string) (string, error) {
 	return filepath.Clean(p), nil
 }
 func addRouted(a M, kind, expected string) error {
+	if raw, ok := a["metainfo"].(string); ok {
+		if _, err := torrentBytes(raw); err != nil {
+			return err
+		}
+	}
 	p, e := requestedDestination(kind, expected)
 	if e != nil {
 		return e

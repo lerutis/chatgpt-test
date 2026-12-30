@@ -164,7 +164,16 @@ func mobileRequest(b []byte, base, incomplete string) ([]byte, bool) {
 			}
 			var name, metainfo string
 			json.Unmarshal(args["filename"], &name)
-			json.Unmarshal(args["metainfo"], &metainfo)
+			if raw, exists := args["metainfo"]; exists {
+				if json.Unmarshal(raw, &metainfo) != nil {
+					return nil, false
+				}
+				if metainfo != "" {
+					if _, err := torrentBytes(metainfo); err != nil {
+						return nil, false
+					}
+				}
+			}
 			if name != "" && !strings.HasPrefix(name, "magnet:?") && !strings.HasPrefix(name, "https://") {
 				return nil, false
 			}

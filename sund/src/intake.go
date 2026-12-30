@@ -33,8 +33,11 @@ func torrentBytes(v string) ([]byte, error) {
 		return nil, errors.New("Filen är större än 12 MiB")
 	}
 	b, e := base64.StdEncoding.DecodeString(v)
-	if e != nil || len(b) < 10 || b[0] != 'd' || !bytes.Contains(b, []byte("4:infod")) || b[len(b)-1] != 'e' {
-		return nil, errors.New("Ogiltig torrentfil. Välj en .torrent-fil med metadata.")
+	if e != nil {
+		return nil, errMetadata
+	}
+	if err := inspectMetadata(b); err != nil {
+		return nil, err
 	}
 	return b, nil
 }

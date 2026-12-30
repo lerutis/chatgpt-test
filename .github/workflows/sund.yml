@@ -35,6 +35,38 @@ jobs:
           go test -race -count=1 ./...
           go install golang.org/x/vuln/cmd/govulncheck@v1.11.0
           GOOS=windows GOARCH=amd64 "$(go env GOPATH)/bin/govulncheck" ./...
+  hybrid-import:
+    if: startsWith(github.event.head_commit.message, '[sund-review]')
+    runs-on: windows-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: sund/src/go.mod
+          cache-dependency-path: sund/src/go.sum
+      - name: Test paused hybrid import and restart with the verified upstream engine
+        working-directory: sund/src
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $stage = Join-Path $env:RUNNER_TEMP 'hybrid-test'
+          New-Item -ItemType Directory -Path "$stage/engine" -Force | Out-Null
+          Invoke-WebRequest 'https://github.com/transmission/transmission/releases/download/4.1.5/transmission-4.1.5-x64.msi' -OutFile "$stage/upstream.msi"
+          if ((Get-FileHash "$stage/upstream.msi").Hash -ne '207d227441a3a2109b9ab8497465a356aaea24a2dda59774165f30995176ae29') { throw 'MSI mismatch' }
+          $process = Start-Process msiexec.exe -ArgumentList "/a `"$stage\upstream.msi`" /qn TARGETDIR=`"$stage\expanded`"" -Wait -PassThru
+          if ($process.ExitCode) { throw "MSI extraction failed $($process.ExitCode)" }
+          $daemon = Get-ChildItem "$stage/expanded" -Filter transmission-daemon.exe -Recurse | Select-Object -First 1
+          if ((Get-FileHash $daemon.FullName).Hash -ne '6071fec1829c092c88644cae48ba5c4983f310841597e776d4bedc08d4f10f5b') { throw 'Engine mismatch' }
+          Copy-Item $daemon.FullName "$stage/engine/"
+          Copy-Item "$($daemon.DirectoryName)/*.dll" "$stage/engine/"
+          go test -c -o "$stage/import.test.exe" .
+          if ($LASTEXITCODE) { throw 'Test compilation failed' }
+          $env:SUND_ENGINE_TEST = '1'
+          & "$stage/import.test.exe" -test.v -test.run '^TestWindowsHybridQueue$' -test.timeout 90s
+          if ($LASTEXITCODE) { throw 'Import test failed' }
   review-tools:
     if: startsWith(github.event.head_commit.message, '[sund-review]')
     runs-on: windows-latest

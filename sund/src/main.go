@@ -500,9 +500,6 @@ func action(q Request) error {
 	case "move":
 		return moveSelected(q)
 	case "file":
-		if _, err := torrentBytes(q.Value); err != nil {
-			return err
-		}
 		e := addRouted(M{"metainfo": q.Value}, q.Kind, q.Expected)
 		return e
 	case "link":

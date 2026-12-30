@@ -85,7 +85,10 @@ func engineStart() error {
 		}
 	}
 	// No fallback to a system installation or a previously configured RPC endpoint.
-	cmd := exec.Command(bin, "-f", "-g", enginePath, "-p", strconv.Itoa(d.Config.Port), "-r", "127.0.0.1", "-t", "-u", "sund-local", "-w", target, "-P", "51423", "-M")
+	// Transmission 4.1.5 may format raw v2 piece roots as UTF-8 in
+	// tr_logAddWarn. TR_LOG_ERROR skips the formatting itself (log.h).
+	// Also applies to magnets and previously saved torrents at startup.
+	cmd := exec.Command(bin, "-f", "--log-level=error", "-g", enginePath, "-p", strconv.Itoa(d.Config.Port), "-r", "127.0.0.1", "-t", "-u", "sund-local", "-w", target, "-P", "51423", "-M")
 	cmd.Dir = filepath.Dir(bin)
 	cmd.Stderr = os.Stderr
 	job, err := windows.CreateJobObject(nil, nil)
