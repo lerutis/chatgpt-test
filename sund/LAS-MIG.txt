@@ -1,4 +1,4 @@
-SUND 0.12 · WINDOWS x64 · TESTVERSION
+SUND 0.13 · WINDOWS x64 · TESTVERSION
 ====================================
 
 Sund är en fristående torrentklient med svensk vy.

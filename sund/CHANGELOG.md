@@ -1,6 +1,6 @@
 # Versionshistorik
 
-## Under utveckling · torrentimport
+## 0.13.0 · Kandidat · torrentimport
 
 - Motorn använder loggnivå error för att undvika att Transmission 4.1.5 formaterar binära v2-data som UTF-8 i varningsloggen. Motorvarningar och informationsrader utelämnas. Fel och Sunds egen aktivitetslogg finns kvar.
 - Import av torrentfiler kontrollerar metadatans struktur. Hybridfiler lämnas oförändrade. Filer med enbart v2 får ett separat felmeddelande i Sund. Magnetlänkar och URL:er hämtade direkt av motorn omfattas inte av filkontrollen.
