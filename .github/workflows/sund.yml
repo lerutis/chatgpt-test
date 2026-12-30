@@ -65,7 +65,7 @@ jobs:
           go test -c -o "$stage/import.test.exe" .
           if ($LASTEXITCODE) { throw 'Test compilation failed' }
           $env:SUND_ENGINE_TEST = '1'
-          & "$stage/import.test.exe" -test.v -test.run '^TestWindowsHybridQueue$' -test.timeout 90s
+          & "$stage/import.test.exe" '-test.v' '-test.run=^TestWindowsHybridQueue$' '-test.timeout=90s'
           if ($LASTEXITCODE) { throw 'Import test failed' }
   review-tools:
     if: startsWith(github.event.head_commit.message, '[sund-review]')
