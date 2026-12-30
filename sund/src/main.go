@@ -149,7 +149,8 @@ func handle(w http.ResponseWriter, r *http.Request, password string, here bool) 
 		http.Error(w, "Host", 403)
 		return
 	}
-	if here && r.URL.Path == "/sites" {
+	if here && r.URL.Path == "/connect" {connectSocket(w,r);return}
+ if here && r.URL.Path == "/sites" {
 		siteSocket(w, r, password)
 		return
 	}
@@ -217,7 +218,11 @@ func handle(w http.ResponseWriter, r *http.Request, password string, here bool) 
 		return
 	}
 	switch q.Action {
-	case "site":
+	case "connect":
+  defer mu.Unlock()
+  connectSettings(w,q,here)
+  return
+ case "site":
 		mu.Unlock()
 		handleSite(w, r, q, here)
 		return
@@ -276,13 +281,15 @@ func handle(w http.ResponseWriter, r *http.Request, password string, here bool) 
 		for _, f := range d.Feeds {
 			if !f.Paused && f.Error == "" {
 				active++
-				total += len(movieLists(f))
+				total += len(f.Index)+len(f.archiveRows)
+ if len(f.Index)==0{total+=len(f.Items)}
 			}
 		}
 		payload := M{"Live": true, "DefaultDir": defaultDir, "IncompleteDir": incompleteDir, "Discord": M{"Enabled": d.Discord.Enabled, "Channel": d.Discord.Channel, "HasToken": d.Discord.Token != "", "Status": discordStatus, "Count": total, "Sources": active}, "Events": d.Events, "Volumes": disks(), "Service": asService, "Plex": plex, "Limited": d.Previous != nil, "LimitError": speedError, "Host": host, "Config": c, "Feeds": feeds, "Jobs": d.Jobs, "Torrents": torrents, "Error": offline, "Seven": seven() != "", "Here": here, "Remote": d.Remote}
 		{
 			payload["Catalog"] = M{"Enabled": d.Catalog.Key != "", "Sources": activeSources()}
 			payload["Sites"] = siteState()
+ payload["Connect"] = M{"Online":linked(0),"Paired":d.ConnectKey!="","Archive":archiveCount(),"Warning":archiveWarning()}
 			payload["Mobile"] = mobileInfo()
 			payload["LAN"] = M{"Server": d.LAN.Server, "Network": d.LAN.Network, "Options": lanNetworks(), "Enabled": lanServer != nil, "Error": lanError}
 			payload["Pair"] = pairing
@@ -437,7 +444,8 @@ func action(q Request) error {
 			if !strings.HasPrefix(f.URL, "https://") || refreshing[old.ID] {
 				return errBad
 			}
-			old.URL = f.URL
+			forgetArchive(old)
+   old.URL = f.URL
 			old.Items = nil
 			old.Index = nil
 			old.Ready = false
@@ -454,7 +462,8 @@ func action(q Request) error {
 	case "delete":
 		for i, f := range d.Feeds {
 			if f.ID == q.ID {
-				d.Feeds = append(d.Feeds[:i], d.Feeds[i+1:]...)
+				forgetArchive(f)
+    d.Feeds = append(d.Feeds[:i], d.Feeds[i+1:]...)
 				break
 			}
 		}
@@ -581,7 +590,8 @@ func runApp(dir string, ready chan bool) {
 	if e = readData(); e != nil {
 		panic(e)
 	}
-	for _, j := range d.Jobs {
+	for _,f:=range d.Feeds{loadArchive(f)}
+ for _, j := range d.Jobs {
 		if j.State == "Packar upp" {
 			j.State = "Fel"
 			j.Note = "Avbröts vid avslut. Försök igen."
@@ -616,7 +626,7 @@ func runApp(dir string, ready chan bool) {
 			serverError = e.Error()
 		}
 	}
-	logEvent("System", "Sund 0.13 startad")
+	logEvent("System", "Sund 0.14 startad")
 	if e = save(); e != nil {
 		panic(e)
 	}

@@ -31,7 +31,7 @@ body.dragging #fileDrop{display:flex}
 #results{margin-top:18px}#results b{overflow-wrap:anywhere}
 #siteList .row{gap:12px;padding:22px 18px}#siteList .fill{min-width:195px}#siteList small{display:block;margin-top:6px;color:#42596b}#siteList button{font-size:13px}#setup summary{font-weight:400;font-size:12px;color:#567180}aside{overflow:auto}
 </style>
-<aside><b class="brand"><svg viewBox="0 0 28 28" style="stroke:#102839;stroke-width:3"><path d="M4 12 Q9 5 14 11 T24 10 M4 19 Q9 12 14 18 T24 17"/></svg>Sund</b><div class="cap">Bibliotek</div><div id="nav" style="display:contents"></div><div class="fill"></div><button id="session" onclick="sessionDialog()"></button><small style="padding:6px 12px">Sund 0.13 · Egen motor</small></aside>
+<aside><b class="brand"><svg viewBox="0 0 28 28" style="stroke:#102839;stroke-width:3"><path d="M4 12 Q9 5 14 11 T24 10 M4 19 Q9 12 14 18 T24 17"/></svg>Sund</b><div class="cap">Bibliotek</div><div id="nav" style="display:contents"></div><div class="fill"></div><button id="session" onclick="sessionDialog()"></button><small style="padding:6px 12px">Sund 0.14 · Egen motor</small></aside>
 <div id="fileDrop"><b>Släpp för att lägga till</b><small>Välj mapp och bekräfta i nästa steg</small></div><main><header><h1 id="heading"></h1><div id="actions" class="row"></div></header><div class="warn" id="notice" onclick="if(s)go(3);else sessionDialog()"></div><div id="tools" class="bar"></div><div id="content"></div></main><dialog id="modal"></dialog><div id="toast" hidden></div>
 <script>
 if(location.hash.length===44){sessionStorage.setItem('sundKey',location.hash.slice(1));history.replaceState(null,'','/')}
@@ -595,8 +595,14 @@ function sitePage(){
  $('actions').innerHTML='<button class="primary" onclick="go(6)">Sök</button>'
  if(!s.Sites){$('content').innerHTML=empty('Uppdatera servern','Sajter kräver Sund 0.9 på servern.');return}
  $('content').innerHTML=`<div class="panel pad"><h2>Inloggningar på ${esc(s.Host)}</h2>
- <p>${s.Here?'Öppna en sajt, logga in och stäng inloggningsfönstret. Välj sedan <b>Kontrollera och aktivera</b>.':'Öppna Sund på serverns Windows-skrivbord för att logga in. Härifrån kan du kontrollera, aktivera och söka.'}</p>
- <small>Aktiva sajter används i Sök och Discord. Varje sajt har en egen webbläsarprofil i Sund. Status gäller senaste kontrollen eller sökningen.</small></div>
+ ${s.Connect?`<div class="bar"><b>Sund Connect · Chrome / Edge</b><span id="connectState" class="pill"></span></div>
+ ${s.Here?`<ol><li>Öppna <b>chrome://extensions</b> eller <b>edge://extensions</b> på den här datorn. Aktivera utvecklarläge och välj <b>Load unpacked</b>.</li>
+ <li>Välj mappen <b>connect</b> bredvid Sund.exe. Öppna tillägget och välj vilka sajter du vill använda.</li>
+ <li>Hämta en parkod här, klistra in den i tillägget och välj <b>Koppla</b>.</li></ol>
+ <div class="row"><button id="pairBrowser" class="primary">Hämta parkod</button><button id="removeBrowser">Koppla från</button></div>
+ <div id="pairBox" hidden><label>Parkod · giltig i tre minuter<input readonly id="pairText" onclick="this.select()"></label><button id="copyPair">Kopiera kod</button></div>`:'<p>Koppla tillägget på serverns Windows-skrivbord. Du kan kontrollera och aktivera sajter här.</p>'}
+ <p>Logga in på de valda sajterna i webbläsaren. Välj <b>Kontrollera och aktivera</b> nedan. Låt webbläsaren vara igång för sökningar från Sund och Discord.</p>`:''}
+ <small>För sajter utan Connect används Sunds inbyggda inloggningsfönster. Stäng det efter inloggningen och välj Kontrollera och aktivera.</small></div>
  <div class="panel" id="siteList">${s.Sites.map(x=>`
  <div class="row" data-site="${x.ID}">
  <div class="fill"><b>${esc(x.Name)}</b><div class="path">${esc(x.Origin)}</div><small class="siteStatus"></small></div>
@@ -607,6 +613,20 @@ function sitePage(){
  <p class="sub">När fönstret stängs fortsätter sessionen i bakgrunden. Inaktivering stoppar sökningar. För att logga ut, öppna sajten och logga ut där.</p>
  ${s.Service?'<p class="warn">Tjänsten behöver en inloggad Windows-användare för inbyggda sajter. Öppna Sund.exe på servern efter omstart. RSS fungerar fristående.</p>':''}
  <small>Testversion · Sajtens egna regler gäller. Använd bara källor som tillåter automatiserad sökning.</small>`
+ const session=peer
+ if($('pairBrowser')){
+  $('pairBrowser').onclick=async()=>{
+   try{
+    const v=await api('connect',{Kind:'pair'},session)
+    if(session!==peer||!$('pairText'))return
+    const input=$('pairText'),box=$('pairBox')
+    input.value=v.Code;box.hidden=false;input.select()
+    setTimeout(()=>{if(input.value===v.Code){input.value='';box.hidden=true}},180000)
+   }catch(e){toast(e.message)}
+  }
+  $('copyPair').onclick=async()=>{try{await navigator.clipboard.writeText($('pairText').value);toast('Koden kopierades')}catch{$('pairText').select();toast('Tryck Ctrl+C för att kopiera')}}
+  $('removeBrowser').onclick=async()=>{try{await api('connect',{Kind:'remove'},session);await load(true)}catch(e){toast(e.message)}}
+ }
  for(const row of $('siteList').children){
   const ID=row.dataset.site,owner=peer
   for(const b of row.querySelectorAll('button'))b.onclick=async()=>{
@@ -626,6 +646,8 @@ function sitePage(){
  siteStatus()
 }
 function siteStatus(){
+ if($('connectState'))$('connectState').textContent=s.Connect?.Online?'Ansluten':s.Connect?.Paired?'Väntar på webbläsaren':'Inte kopplad'
+ if($('removeBrowser'))$('removeBrowser').hidden=!s.Connect?.Paired
  for(const row of $('siteList')?.children||[]){
   const x=s.Sites?.find(x=>x.ID==row.dataset.site)
   if(!x||row.busy)continue
@@ -647,8 +669,9 @@ function searchPage(){
  $('content').innerHTML=`
  <div class="panel pad">
  <form id="lookupForm"><div class="row"><input id="terms" class="fill" required maxlength="96" placeholder="Sök efter film, serie eller avsnitt…" aria-label="Titel"><button class="primary" id="findTitle">Sök</button></div>
- <div class="row sources">${box('useRSS','RSS',true)}${src.map(x=>box('src'+x.ID,esc(x.Name),true)).join('')}</div></form>
+ <div class="row sources">${box('useRSS',s.Connect?'RSS och arkiv · '+s.Connect.Archive.toLocaleString('sv-SE'):'RSS',true)}${src.map(x=>box('src'+x.ID,esc(x.Name),true)).join('')}</div></form>
  ${!src.length?'<p>Vill du söka även utanför RSS? <button class="link" onclick="go(7)">Anslut en sajt</button></p>':''}
+ ${s.Connect?.Warning?'<p class="warn">Ett RSS-arkiv kunde inte läsas eller sparas. Kontrollera serverns lagring och starta om Sund.</p>':''}
  <details id="setup"><summary>${cfg.Enabled?'Prowlarr · '+src.filter(x=>x.ID>0).length+' valda källor':'Avancerat · extern söktjänst (valfritt)'}</summary>
  <ol><li>Installera <a href="https://prowlarr.com/#download" target="_blank" rel="noreferrer">Prowlarr för Windows</a> som tjänst på <b>${esc(s.Host)}</b>.</li>
  <li>Öppna ${s.Here?'<a href="http://127.0.0.1:9696" target="_blank" rel="noreferrer">Prowlarr</a>':'Prowlarr på servern (http://127.0.0.1:9696)'}. Lägg till sajterna under <b>Indexers → Add Indexer</b>. Välj <b>Test</b> och <b>Save</b> för varje sajt.</li>

@@ -14,13 +14,14 @@ mkdir -p dist "$stage/src"
 )
 cp src/*.go src/index.html src/go.mod src/go.sum "$stage/src/"
 cp ./*.ps1 ./*.cmd LAS-MIG.txt DISCORD.md LICENSE-*.txt "$stage/"
+cp -R connect "$stage/"
 bash bundle.sh "$stage"
-out="$PWD/dist/Sund-0.13-Windows-x64.zip"
+out="$PWD/dist/Sund-0.14-Windows-x64.zip"
 (
  cd "$stage"
- sha256sum Sund.exe engine/* *.ps1 *.cmd > SHA256.txt
+ sha256sum Sund.exe engine/* connect/* *.ps1 *.cmd > SHA256.txt
  zip -rq "$stage.zip" .
 )
 mv "$stage.zip" "$out"
 unzip -tq "$out"
-(cd dist && sha256sum Sund-0.13-Windows-x64.zip transmission-4.1.5.tar.xz > SHA256SUMS.txt)
+(cd dist && sha256sum Sund-0.14-Windows-x64.zip transmission-4.1.5.tar.xz > SHA256SUMS.txt)

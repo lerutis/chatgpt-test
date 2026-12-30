@@ -53,9 +53,9 @@ func validQuery(s string) bool {
 func indexFeed(f *Feed, items []Item) {
 	seen := map[string]bool{}
 	next := make([]Item, 0, len(items)+len(f.Index))
-	for _, list := range [][]Item{items, f.Index} {
+	for _, list := range [][]Item{items, f.Index, f.archiveRows} {
 		for _, x := range list {
-			if len(next) >= 2000 {
+			if len(next) >= archiveLimit {
 				break
 			}
 			if seen[x.ID] || x.ID == "" || caption(x.Title) == "" {
@@ -65,7 +65,9 @@ func indexFeed(f *Feed, items []Item) {
 			seen[x.ID] = true
 		}
 	}
-	f.Index = next
+	cut:=min(recentLimit,len(next))
+ f.Index = next[:cut:cut]
+ f.archiveRows=next[cut:]
 }
 func movieLists(f *Feed) []Item {
 	if f.Paused || f.Error != "" {
@@ -74,13 +76,13 @@ func movieLists(f *Feed) []Item {
 	// Visible rows may include older pending entries absent from the archive.
 	seen := make(map[string]bool, len(f.Index))
 	rows := make([]Item, 0, len(f.Index)+len(f.Items))
-	for source, list := range [][]Item{f.Items, f.Index} {
+	for source, list := range [][]Item{f.Items, f.Index, f.archiveRows} {
 		for _, x := range list {
 			if x.ID == "" || seen[x.ID] {
 				continue
 			}
 			seen[x.ID] = true
-			if source == 1 || caption(x.Title) != "" {
+			if source >= 1 || caption(x.Title) != "" {
 				rows = append(rows, x)
 			}
 		}

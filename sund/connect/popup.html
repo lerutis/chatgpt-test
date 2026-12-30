@@ -1,0 +1,17 @@
+<!doctype html><html lang="sv"><meta charset="utf-8"><title>Sund Connect</title>
+<style>
+body{width:315px;margin:0;color:#153245;font:14px/1.5 system-ui;background:#f4f7fa}
+header{background:#102839;color:white;padding:16px 19px}strong{font-size:20px}span{color:#7eead1}
+main{padding:16px 19px}label,section{display:block;background:white;padding:10px;border-radius:9px;margin:5px 0}
+input[type=password]{width:100%;padding:8px;box-sizing:border-box;margin-bottom:8px}button{background:#126e61;color:white;border:0;border-radius:6px;padding:8px 13px;cursor:pointer;font:inherit}
+input{accent-color:#126e61}a{float:right;color:#126e61}small{display:block;margin:10px 0}#error{color:#963d19}
+</style><header><strong>Sund <span>Connect</span></strong><div id="state">Kontrollerar anslutning…</div></header>
+<main><b>Välj sajter</b>
+<label><a href="https://superbits.org/" target="_blank" rel="noreferrer">Logga in</a><input type="checkbox"> Superbits</label>
+<label><a href="https://www.torrentleech.org/" target="_blank" rel="noreferrer">Logga in</a><input type="checkbox"> TorrentLeech</label>
+<label><a href="https://www.torrentday.com/" target="_blank" rel="noreferrer">Logga in</a><input type="checkbox"> TorrentDay</label>
+<small>Logga in i den här webbläsaren. Välj sedan Kontrollera och aktivera under Sajter i Sund.</small>
+<section><form><small>Hämta en parkod i Sund → Sajter på den här datorn.</small>
+<input type="password" placeholder="Klistra in parkod" required autocomplete="off" id="code">
+<button>Koppla</button> <button type="button" id="clear" hidden>Koppla från</button></form></section>
+<div id="error"></div></main><script src="popup.js"></script></html>

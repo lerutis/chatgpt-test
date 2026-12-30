@@ -1,0 +1,12 @@
+{
+  "manifest_version": 3,
+  "name": "Sund Connect",
+  "description": "Sök i dina valda film- och TV-kataloger från Sund på den här datorn.",
+  "version": "0.14.0",
+  "minimum_chrome_version": "116",
+  "permissions": ["storage", "alarms"],
+  "optional_host_permissions": ["https://superbits.org/*", "https://www.torrentleech.org/*", "https://www.torrentday.com/*"],
+  "host_permissions": ["http://127.0.0.1/*"],
+  "background": {"service_worker": "worker.js"},
+  "action": {"default_popup": "popup.html", "default_title":"Sund Connect"}
+}

@@ -251,16 +251,14 @@ func lookup(ctx context.Context, q string, ids []int, rss bool, limit int, kind 
 		}()
 	}
 	var all []found
-	mu.Lock()
 	if rss {
-		for _, h := range rssHits(q) {
+		for _, h := range lookupArchive(q) {
 			h.Source = "RSS"
 			h.Pixels = quality(h.Title)
 			all = append(all, found{hit: h})
 		}
 		reply.Status = append(reply.Status, fmt.Sprintf("RSS · %d träffar", len(all)))
 	}
-	mu.Unlock()
 	for i := 0; i < n; i++ {
 		batch := <-ch
 		reply.Status = append(reply.Status, batch.status)
@@ -287,7 +285,11 @@ func lookup(ctx context.Context, q string, ids []int, rss bool, limit int, kind 
 			}
 		}
 	}
-	sort.SliceStable(all, func(i, j int) bool { return all[i].hit.Score > all[j].hit.Score })
+	sort.SliceStable(all, func(i, j int) bool { a,b:=all[i].hit,all[j].hit
+ if a.Score!=b.Score{return a.Score>b.Score}
+ if a.Free!=b.Free{return a.Free}
+ if a.Seeders!=nil && b.Seeders!=nil{return *a.Seeders>*b.Seeders}
+ return a.Seeders!=nil && b.Seeders==nil })
 	seen := map[string]bool{}
 	for _, f := range all {
 		h := f.hit

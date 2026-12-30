@@ -148,7 +148,8 @@ func siteDo(ctx context.Context, t siteTask) (siteResponse, error) {
 	t.Ref = token()
 	ch := make(chan siteResponse, 1)
 	desktop.Lock()
-	if desktop.conn == nil {
+	useConnect := linked(t.ID)
+	if desktop.conn == nil && !useConnect {
 		desktop.Unlock()
 		return empty, errors.New("Öppna Sund.exe på serverns Windows-skrivbord.")
 	}
@@ -159,6 +160,7 @@ func siteDo(ctx context.Context, t siteTask) (siteResponse, error) {
 		}
 		desktop.lastTL = time.Now()
 	}
+	if useConnect {desktop.Unlock(); return connectRequest(ctx,t)}
 	desktop.waiting[t.Ref] = ch
 	desktop.conn.SetWriteDeadline(time.Now().Add(2 * time.Second))
 	err := desktop.conn.WriteJSON(t)
@@ -175,12 +177,16 @@ func siteDo(ctx context.Context, t siteTask) (siteResponse, error) {
 	case <-ctx.Done():
 		res.Code = "timeout"
 	}
-	label := map[string]string{"ok": "Ansluten", "open": "Logga in och välj Kontrollera", "auth": "Logga in igen", "format": "Okänt svar från sajten", "timeout": "Inget svar · kontrollera inloggningen", "offline": "Öppna Sund på servern", "origin": "Kontrollera sajtens adress", "busy": "Vänta på pågående sökning"}[res.Code]
+	return siteResult(t.ID,res)
+}
+func siteResult(id int,res siteResponse)(siteResponse,error){
+ var empty siteResponse
+ label := map[string]string{"ok": "Ansluten", "open": "Logga in och välj Kontrollera", "auth": "Logga in igen", "format": "Okänt svar från sajten", "timeout": "Inget svar · kontrollera inloggningen", "offline": "Öppna Sund på servern", "origin": "Kontrollera sajtens adress", "busy": "Vänta på pågående sökning"}[res.Code]
 	if label == "" {
 		label = "Sajten svarade med ett fel"
 	}
 	desktop.Lock()
-	desktop.status[t.ID] = label
+	desktop.status[id] = label
 	desktop.Unlock()
 	if res.Code != "ok" && res.Code != "open" {
 		return empty, errors.New(label)
@@ -198,7 +204,7 @@ func siteState() []M {
 		if state == "" {
 			state = "Ej kontrollerad"
 		}
-		if desktop.conn == nil {
+		if linked(s.ID) { state="Sund Connect · "+state } else if desktop.conn == nil {
 			state = "Öppna Sund.exe på serverns skrivbord"
 		}
 		out = append(out, M{"ID": s.ID, "Name": s.Name, "Origin": s.Origin, "State": state, "Enabled": d.Sites[s.ID]})
@@ -231,7 +237,7 @@ func handleSite(w http.ResponseWriter, r *http.Request, q Request, here bool) {
 			t.Action = "query"
 			t.Query = "film"
 		}
-		if here && !asService && !desktopConnected() {
+		if here && !linked(id) && !asService && !desktopConnected() {
 			startSiteDesktop(key)
 			for i := 0; i < 20 && !desktopConnected(); i++ {
 				time.Sleep(100 * time.Millisecond)
