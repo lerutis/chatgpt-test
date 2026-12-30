@@ -150,8 +150,9 @@ func checkDelivery(t *testing.T, title, folder string) {
 func TestDiscordPrivateSettings(t *testing.T) {
 	old := d
 	defer func() { d = old }()
+	d.ConnectKey = "secret-connect-key"
 	d.Discord = DiscordSettings{Token: "secret-bot-token"}
-	d.Feeds = []*Feed{{URL: "https://example.invalid/?secret=1", Index: []Item{{Link: "secret-feed"}}, Items: []Item{{Link: "secret-item"}}}}
+	d.Feeds = []*Feed{{URL: "https://example.invalid/?secret=1", archiveRows: []Item{{Link: "secret-archive"}}, Index: []Item{{Link: "secret-feed"}}, Items: []Item{{Link: "secret-item"}}}}
 	for _, action := range []string{"state", "preview"} {
 		r := httptest.NewRequest("POST", "http://127.0.0.1:9284/api", strings.NewReader(`{"Action":"`+action+`","Value":"Fjorden"}`))
 		r.Header.Set("X-Sund", key)

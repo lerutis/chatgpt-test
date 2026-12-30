@@ -39,6 +39,8 @@ with tempfile.TemporaryDirectory() as tmp:
     root = Path(tmp) / "Sund test"
     with zipfile.ZipFile("dist/Sund-0.14-Windows-x64.zip") as archive:
         archive.extractall(root)
+    for filename in ("manifest.json", "worker.js", "sources.js", "popup.html", "popup.js"):
+        assert (root / "connect" / filename).is_file()
     exe = root / "Sund.exe"
     sample = root / "Blå fågel 2026.torrent"
     sample.write_bytes(b"d4:infod6:lengthi1e4:name4:test12:piece lengthi16384e6:pieces20:12345678901234567890ee")

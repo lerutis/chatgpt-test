@@ -1,4 +1,7 @@
-SUND 0.13 · WINDOWS x64 · TESTVERSION
+SUND 0.14 · WINDOWS x64 · TESTVERSION
+
+Sund Connect för Chrome och Edge finns i mappen connect. Se DISCORD.md för installation och parkoppling.
+
 ====================================
 
 Sund är en fristående torrentklient med svensk vy.

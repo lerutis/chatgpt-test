@@ -19,6 +19,12 @@ Packa upp hela ZIP-filen och starta **Sund.exe**. Mappen **engine** måste ligga
 
 **Mobil på hemnätet** · Välj Inställningar → Transmission-app på LAN → Aktivera LAN. Välj hemnät om servern har flera nät. Ange serverns IP i appen, port 9287, SSL av och inloggning av. Standardvägen är `/transmission/rpc`. Alla på valt subnät kan styra kön och ta bort filer. Trafiken är okrypterad. Aktivera bara på ett betrott nät.
 
+## Sund Connect · Chrome och Edge
+
+**[Installera Sund Connect steg för steg](DISCORD.md#sund-connect)**
+
+Tillägget finns i mappen `connect` i Windows-paketet från 0.14. Välj sajter i webbläsaren, koppla under **Sajter** på servern och välj **Kontrollera och aktivera**. Sök direkt från Sund eller Discord. RSS-arkivet sparar upp till 20 000 poster per flöde.
+
 ## Tidigare versioner
 
 <!-- sund-archive -->

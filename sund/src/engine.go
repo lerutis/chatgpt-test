@@ -13,6 +13,7 @@ import (
 	"net/http"
 	"net/url"
 	"os"
+	"slices"
 	"strings"
 	"sync"
 	"time"
@@ -331,8 +332,11 @@ func refresh(f *Feed) {
 			f.Error = e.Error()
 			logEvent("RSS", f.Name+" · "+f.Error)
 		} else {
+			previous := f.archiveRows
 			indexFeed(f, items)
-			saveArchive(f)
+			if !slices.Equal(previous, f.archiveRows) {
+				saveArchive(f)
+			}
 			seen := map[string]bool{}
 			for _, x := range items {
 				seen[x.ID] = true

@@ -1,5 +1,11 @@
 # Versionshistorik
 
+## 0.14.0 · Sund Connect och RSS-arkiv
+
+- Valfritt tillägg i mappen connect. Använd inloggningen i Chrome eller Edge för att söka på Superbits, TorrentLeech och TorrentDay. [Installation och felsökning](DISCORD.md#sund-connect).
+- Sök och Discord använder samma källor. Direktfrågor kan utelämna kvalitetsord för bredare träffar. Vid lika poäng prioriteras Freeleech och fler seeders.
+- Upp till 20 000 RSS-poster per flöde. Sökningen visar arkivets storlek och eventuella lagringsfel.
+
 ## 0.13.0 · Osignerad testversion · torrentimport
 
 - Motorn använder loggnivå error för att undvika att Transmission 4.1.5 formaterar binära v2-data som UTF-8 i varningsloggen. Motorvarningar och informationsrader utelämnas. Fel och Sunds egen aktivitetslogg finns kvar.

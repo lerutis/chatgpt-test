@@ -2,6 +2,27 @@
 
 Sund använder en vanlig textkanal för beställningar. Alla som kan skriva i den kan beställa film och TV. Alla som kan läsa kan se förslag, titlar och eventuella träffar i Plex. Välj en privat kanal, exempelvis **#filmönskemål**, och ge bara betrodda personer åtkomst.
 
+## Sund Connect
+
+1. Packa upp **hela ZIP-filen** på Windows-servern. Låt mappen `connect` ligga kvar. Ett alternativ är att kopiera den till en permanent mapp före installationen.
+2. Öppna `chrome://extensions` i Chrome eller `edge://extensions` i Edge på **samma dator som Sund-servern**. Aktivera **Developer mode** och välj **Load unpacked**. Välj mappen `connect` som innehåller manifest.json.
+3. Öppna Sund Connect i tilläggsmenyn. Kryssa i dina sajter och bevilja åtkomst till varje vald domän. Logga in på sajterna i samma webbläsarprofil. Använd bara källor som tillåter automatiserad sökning.
+4. Välj **Sajter → Hämta parkod** i Sund på servern. Kopiera koden till tillägget och välj **Koppla** inom tre minuter. Håll koden privat. Den används för den lokala anslutningen och ska aldrig delas i chatt. Bara en webbläsarprofil kan vara ansluten åt gången.
+5. Kontrollera att det står **Sund Connect** vid varje önskad sajt i Sund. Klicka på **Kontrollera och aktivera**. Testa en äldre titel under **Sök** med RSS avmarkerat och läs antalet träffar per sajt. Discord använder samma aktiva källor.
+6. Låt webbläsaren vara igång. Sajternas flikar kan stängas. Vid avbrott försöker tillägget ansluta igen inom ungefär en minut. Redan inloggade WebView2-profiler kan användas när Connect saknas. Inaktivera en sajt i Sund för att stoppa dess direktsökningar helt.
+
+Vid uppgradering, välj **Reload** om du ersätter mappen på samma plats. Om mappen flyttats kan du behöva läsa in tillägget och koppla igen. För att avsluta, välj **Koppla från** i Sund och tillägget och ta bort tillägget. Vid en utgången sajtsession, logga in igen i rätt profil.
+
+### Vad som delas
+
+Tillägget använder webbläsarens vanliga inloggning på de valda sajterna. Det har ingen behörighet att läsa kakor och skickar inga lösenord till Sund. Sund lämnar ut sökfrågor till valda sajter och tar emot träffar och vald torrentfil. Bara anslutningen till 127.0.0.1 på port 9284 används för kontakten med Sund. Du behöver inte öppna någon ny nätverksport. Tillägget lagrar parkopplingsnyckeln i den lokala webbläsarprofilen. Skydda profilen och lämna aldrig ut privata RSS-länkar eller torrentfiler.
+
+Sökningen frågar sajtens katalog och tar emot upp till 100 träffar per källa. Kvalitetsord som 4K påverkar sorteringen lokalt. Vid få träffar, prova en kortare del av titeln. Sajtens sökformat, inloggningskrav och begränsningar kan ändras. Den här testversionen är testad med simulerade svar, inte med privata konton.
+
+### Lokalt RSS-arkiv
+
+Upp till 20 000 unika poster per flöde sparas på servern. De första 2 000 finns i Sunds vanliga inställningsfil och resten i separata Windows-skyddade arkiv. Tidigare index följer med vid uppgradering. Det går inte att återskapa äldre poster som Sund aldrig sett eller redan har rensat. Pausade flöden och flöden med hämtningsfel ingår inte i sökningen. Vid borttagning av ett flöde eller byte av URL raderas dess arkiv. Arkivet kräver ingen öppen webbläsare.
+
 ## Så fungerar det
 
 1. Skriv ett nytt meddelande med ett kommando. **!film Fjorden** söker film och osäkra träffar, **!tv Fjorden S01** söker TV och **!sök Fjorden** eller **!sok Fjorden** söker båda. Boten ignorerar vanlig text.
@@ -41,7 +62,7 @@ Sund frågar efter upp till 100 träffar per källa i film- och TV-kategorier oc
 - Alla aktiva flöden som hämtats utan fel ingår. Pausa ett flöde för att ta bort det ur sökningen. Ta bort flödet för att rensa dess lokala sökindex.
 - Vill du att alla hämtningar ska kräva godkännande? Lämna automatisk hämtning avstängd. Befintliga RSS-regler fungerar oberoende av Discord och kan själva starta nedladdningar.
 - RSS eller Atom behöver innehålla en direktlänk till en torrentfil eller magnet. En länk som leder till en inloggningssida eller presentationssida räcker inte. Sund läser inga cookies från webbläsaren.
-- Varje kontroll läser högst 250 poster. Sund sparar upp till 2 000 poster i sökhistoriken per flöde lokalt. Arkivet byggs från första hämtningen i 0.4. RSS-sökningen omfattar bara poster som Sund har sett. Länkar kan upphöra att fungera.
+- Varje kontroll läser högst 250 poster. Sund sparar upp till 20 000 poster i sökhistoriken per flöde lokalt. Arkivet byggs från första hämtningen i 0.4. RSS-sökningen omfattar bara poster som Sund har sett. Länkar kan upphöra att fungera.
 - Sund söker i synliga RSS-rader och sparad historik. TV-träffar går till TV-mappen, filmer och bekräftade osäkra träffar till filmmappen. Kontrollera typ och titel före bekräftelse. Välj mappar under **Inställningar → Servermappar**. Om den är tom används den gemensamma mappen. Om båda är tomma stoppas beställningen.
 - Testa via **Discord → Prova botens sökning** innan du ansluter boten. Provsökningen skriver inget i kanalen.
 
