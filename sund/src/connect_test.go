@@ -73,3 +73,7 @@ func TestConnectSession(t *testing.T){
   if linked(-1){t.Fatal("disconnect")}
  }
 }
+
+func TestCatalogTerms(t *testing.T){
+ if catalogTerms("Åland.S02E01.4K.HDR")!="Åland S02E01"||catalogTerms("4k")!="4k"{t.Fatal("edition")}
+}

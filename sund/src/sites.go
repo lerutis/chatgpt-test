@@ -269,7 +269,7 @@ func handleSite(w http.ResponseWriter, r *http.Request, q Request, here bool) {
 	ioWrite(w)
 }
 func nativeSearch(ctx context.Context, s Source, q string) sourceResult {
-	res, e := siteDo(ctx, siteTask{ID: s.ID, Action: "query", Query: q})
+	res, e := siteDo(ctx, siteTask{ID: s.ID, Action: "query", Query: catalogTerms(q)})
 	if e != nil {
 		return sourceResult{status: s.Name + " · " + e.Error()}
 	}

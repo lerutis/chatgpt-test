@@ -136,3 +136,14 @@ func connectRequest(ctx context.Context,t siteTask)(siteResponse,error){
  case <-ctx.Done():return siteResult(t.ID,siteResponse{Code:"timeout"})
  }
 }
+
+// Keep edition qualifiers for local ranking, even when the site uses exact phrases.
+var editionTerm=regexp.MustCompile("(?i)^(4k|uhd|fullhd|720p?|1080p?|2160p?|hdr10?|hdr|web-dl|bluray)$")
+func catalogTerms(q string)string{
+ var words []string
+ for _,word:=range strings.Fields(strings.NewReplacer("."," ","_"," ").Replace(q)){
+  if !editionTerm.MatchString(word){words=append(words,word)}
+ }
+ if len(words)==0{return q}
+ return strings.Join(words," ")
+}
