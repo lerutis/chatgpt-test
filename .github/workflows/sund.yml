@@ -16,7 +16,7 @@ permissions:
 jobs:
   connect-browser:
     if: startsWith(github.event.head_commit.message, '[sund-review]')
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     timeout-minutes: 8
     steps:
       - uses: actions/checkout@v4
@@ -46,7 +46,6 @@ jobs:
         run: |
           set -euo pipefail
           go version
-          gofmt -d connect.go connect_test.go rss_archive.go sites.go engine.go main.go movies.go prowlarr.go || true
           go mod verify
           GOOS=windows GOARCH=amd64 go vet ./...
           go test -race -count=1 ./...

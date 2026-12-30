@@ -160,7 +160,10 @@ func siteDo(ctx context.Context, t siteTask) (siteResponse, error) {
 		}
 		desktop.lastTL = time.Now()
 	}
-	if useConnect {desktop.Unlock(); return connectRequest(ctx,t)}
+	if useConnect {
+		desktop.Unlock()
+		return connectRequest(ctx, t)
+	}
 	desktop.waiting[t.Ref] = ch
 	desktop.conn.SetWriteDeadline(time.Now().Add(2 * time.Second))
 	err := desktop.conn.WriteJSON(t)
@@ -177,11 +180,11 @@ func siteDo(ctx context.Context, t siteTask) (siteResponse, error) {
 	case <-ctx.Done():
 		res.Code = "timeout"
 	}
-	return siteResult(t.ID,res)
+	return siteResult(t.ID, res)
 }
-func siteResult(id int,res siteResponse)(siteResponse,error){
- var empty siteResponse
- label := map[string]string{"ok": "Ansluten", "open": "Logga in och välj Kontrollera", "auth": "Logga in igen", "format": "Okänt svar från sajten", "timeout": "Inget svar · kontrollera inloggningen", "offline": "Öppna Sund på servern", "origin": "Kontrollera sajtens adress", "busy": "Vänta på pågående sökning"}[res.Code]
+func siteResult(id int, res siteResponse) (siteResponse, error) {
+	var empty siteResponse
+	label := map[string]string{"ok": "Ansluten", "open": "Logga in och välj Kontrollera", "auth": "Logga in igen", "format": "Okänt svar från sajten", "timeout": "Inget svar · kontrollera inloggningen", "offline": "Öppna Sund på servern", "origin": "Kontrollera sajtens adress", "busy": "Vänta på pågående sökning"}[res.Code]
 	if label == "" {
 		label = "Sajten svarade med ett fel"
 	}
@@ -204,7 +207,9 @@ func siteState() []M {
 		if state == "" {
 			state = "Ej kontrollerad"
 		}
-		if linked(s.ID) { state="Sund Connect · "+state } else if desktop.conn == nil {
+		if linked(s.ID) {
+			state = "Sund Connect · " + state
+		} else if desktop.conn == nil {
 			state = "Öppna Sund.exe på serverns skrivbord"
 		}
 		out = append(out, M{"ID": s.ID, "Name": s.Name, "Origin": s.Origin, "State": state, "Enabled": d.Sites[s.ID]})

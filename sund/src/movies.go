@@ -65,9 +65,9 @@ func indexFeed(f *Feed, items []Item) {
 			seen[x.ID] = true
 		}
 	}
-	cut:=min(recentLimit,len(next))
- f.Index = next[:cut:cut]
- f.archiveRows=next[cut:]
+	cut := min(recentLimit, len(next))
+	f.Index = next[:cut:cut]
+	f.archiveRows = next[cut:]
 }
 func movieLists(f *Feed) []Item {
 	if f.Paused || f.Error != "" {

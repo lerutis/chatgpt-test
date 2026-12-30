@@ -32,8 +32,8 @@ type Config struct {
 	Unpack                                 bool
 }
 type Feed struct {
- archiveRows []Item
- archiveError bool
+	archiveRows                            []Item
+	archiveError                           bool
 	Index                                  []Item `json:",omitempty"`
 	Rules                                  []Rule
 	ID, Name, URL, Include, Exclude, Error string
@@ -62,7 +62,7 @@ type Job struct {
 	Issues            []string
 }
 type Data struct {
- ConnectKey string `json:",omitempty"`
+	ConnectKey                string `json:",omitempty"`
 	LAN                       LANConfig
 	EngineKey                 string
 	Mobile                    MobileConfig
@@ -332,7 +332,7 @@ func refresh(f *Feed) {
 			logEvent("RSS", f.Name+" · "+f.Error)
 		} else {
 			indexFeed(f, items)
-            saveArchive(f)
+			saveArchive(f)
 			seen := map[string]bool{}
 			for _, x := range items {
 				seen[x.ID] = true

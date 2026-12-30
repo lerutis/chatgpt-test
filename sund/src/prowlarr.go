@@ -285,11 +285,19 @@ func lookup(ctx context.Context, q string, ids []int, rss bool, limit int, kind 
 			}
 		}
 	}
-	sort.SliceStable(all, func(i, j int) bool { a,b:=all[i].hit,all[j].hit
- if a.Score!=b.Score{return a.Score>b.Score}
- if a.Free!=b.Free{return a.Free}
- if a.Seeders!=nil && b.Seeders!=nil{return *a.Seeders>*b.Seeders}
- return a.Seeders!=nil && b.Seeders==nil })
+	sort.SliceStable(all, func(i, j int) bool {
+		a, b := all[i].hit, all[j].hit
+		if a.Score != b.Score {
+			return a.Score > b.Score
+		}
+		if a.Free != b.Free {
+			return a.Free
+		}
+		if a.Seeders != nil && b.Seeders != nil {
+			return *a.Seeders > *b.Seeders
+		}
+		return a.Seeders != nil && b.Seeders == nil
+	})
 	seen := map[string]bool{}
 	for _, f := range all {
 		h := f.hit
