@@ -287,6 +287,9 @@ func lookup(ctx context.Context, q string, ids []int, rss bool, limit int, kind 
 	}
 	sort.SliceStable(all, func(i, j int) bool {
 		a, b := all[i].hit, all[j].hit
+		if prefer2160(a) != prefer2160(b) {
+			return prefer2160(a)
+		}
 		if a.Score != b.Score {
 			return a.Score > b.Score
 		}
@@ -344,7 +347,11 @@ func catalogRequest(w http.ResponseWriter, r *http.Request, q Request) {
 		if q.Action == "lookup" && ids == nil {
 			ids = []int{}
 		}
-		send(lookup(r.Context(), q.Value, ids, q.Enable || q.Action == "preview", 400, ""))
+		limit := 400 // Apply client filters before displaying the best ten.
+		if q.Action == "preview" {
+			limit = resultLimit
+		}
+		send(lookup(r.Context(), q.Value, ids, q.Enable || q.Action == "preview", limit, ""))
 	case "probe", "catalog":
 		key := strings.TrimSpace(q.Value)
 		if key == "" {

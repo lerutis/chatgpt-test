@@ -26,7 +26,7 @@ Upp till 20 000 unika poster per flöde sparas på servern. De första 2 000 fin
 ## Så fungerar det
 
 1. Skriv ett nytt meddelande med ett kommando. **!film Fjorden** söker film och osäkra träffar, **!tv Fjorden S01** söker TV och **!sök Fjorden** eller **!sok Fjorden** söker båda. Boten ignorerar vanlig text.
-2. Sund svarar med fyra förslag per sida, upp till 24 totalt. Använd **Visa fler** och **Föregående**. Välj ett nummer för att se titeln och målet. Välj **Avbryt** för att avstå.
+2. Sund visar upp till tio förslag i ett meddelande. Matchande 2160p, 4K och UHD prioriteras. Utan sådana träffar gäller den vanliga sorteringen. Välj ett nummer för att se titeln och målet. Välj **Avbryt** för att avstå.
 3. Klicka på **Bekräfta hämtning**. Bara den som sökte får bekräfta, inom fem minuter. Valet kan användas en gång. Vid omstart eller ny anslutning kan du behöva söka igen.
 4. Boten uppdaterar svaret när Transmission tagit emot beställningen. Det betyder att filmen ligger i kön. Uppackning och Plex-kontroll följer serverns inställningar.
 
@@ -53,7 +53,7 @@ Stödet bygger på publikt beskrivna sökformat för [Superbits](https://github.
 5. Kopiera **Settings → General → Security → API Key** direkt till **Sund → Sök → Prowlarr**. Välj **Testa anslutning**, markera 1–8 aktiva källor och välj **Spara valda källor**. Testet kontrollerar åtkomst till Prowlarr och visar vilka källor som är aktiverade eller tillfälligt spärrade. Kontrollera sajtens inloggning med **Test** i Prowlarr.
 6. Alla sparade källor används även för Discord. Kryssrutorna vid sökfältet gäller bara den aktuella sökningen i Sund. Sökningarna skickas till valda sajter via Prowlarr. Du kan koppla från och glömma nyckeln i Sund. RSS fortsätter fungera separat.
 
-Sund frågar efter upp till 100 träffar per källa i film- och TV-kategorier och visar upp till 400 i klienten. Resultaten beror på sajtens sökfunktion. Vid noll träffar, prova originaltitel eller färre ord. Metadata som storlek, datum, seeders och Freeleech visas när de är tillgängliga. Storleksfilter utesluter poster utan känd storlek. Vid tidsgräns för en källa kan övriga ge träffar. Bekräfta i Sund inom sex minuter, på Discord inom fem.
+Sund frågar efter upp till 100 träffar per källa i film- och TV-kategorier och visar upp till tio förslag efter filtrering av upp till 400 träffar i klienten. Resultaten beror på sajtens sökfunktion. Vid noll träffar, prova originaltitel eller färre ord. Metadata som storlek, datum, seeders och Freeleech visas när de är tillgängliga. Storleksfilter utesluter poster utan känd storlek. Vid tidsgräns för en källa kan övriga ge träffar. Bekräfta i Sund inom sex minuter, på Discord inom fem.
 
 ## Anslut dina RSS-flöden
 

@@ -1,4 +1,4 @@
-SUND 0.14 · WINDOWS x64 · TESTVERSION
+SUND 0.15 · WINDOWS x64 · TESTVERSION
 
 Sund Connect för Chrome och Edge finns i mappen connect. Se DISCORD.md för installation och parkoppling.
 

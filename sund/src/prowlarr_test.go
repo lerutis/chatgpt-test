@@ -8,6 +8,9 @@ import (
 	"net/http/httptest"
 	"strings"
 	"testing"
+	"unicode/utf16"
+
+	dg "github.com/bwmarrin/discordgo"
 )
 
 func TestPrefixOnly(t *testing.T) {
@@ -85,19 +88,52 @@ func TestCatalog(t *testing.T) {
 		t.Fatal(got)
 	}
 }
-func TestCatalogPaging(t *testing.T) {
-	hits := make([]MovieHit, 5)
-	hits[4].Title = "Fifth"
+func TestTenChoices(t *testing.T) {
+	hits := make([]MovieHit, 10)
+	for i := range hits {
+		hits[i] = MovieHit{Title: strings.Repeat("𐐀", 146), Source: strings.Repeat("s", 120), Pixels: 2160}
+	}
+	text, parts := suggestions(hits, "key", "")
+	if len(utf16.Encode([]rune(text))) > 2000 || !strings.Contains(text, "**10.**") || len(parts) != 3 {
+		t.Fatal(text)
+	}
+	for i, n := range []int{5, 5, 1} {
+		if len(parts[i].(dg.ActionsRow).Components) != n {
+			t.Fatal("wrong number of buttons")
+		}
+	}
+	id := parts[1].(dg.ActionsRow).Components[4].(dg.Button).CustomID
 	b := bot{cfg: DiscordSettings{Channel: "c"}, tickets: map[string]*ticket{"key": {Owner: "a", Guild: "g", Message: "m", Hits: hits, Until: now() + 120, Choice: -1}}}
-	if _, ok := b.take("sund:key:p4", "b", "g", "c", "m"); ok {
+	if _, ok := b.take(id, "b", "g", "c", "m"); ok {
 		t.Fatal("not owner")
 	}
-	d, ok := b.take("sund:key:p4", "a", "g", "c", "m")
-	if !ok || d.Offset != 4 {
-		t.Fatal(d)
+	if _, ok := b.take(id, "a", "g", "c", "m"); !ok || b.tickets["key"].Choice != 9 {
+		t.Fatal("last selection failed")
 	}
-	text, _ := suggestions(d.Page, d.Key, "", d.Offset)
-	if !strings.Contains(text, "Fifth") {
-		t.Fatal(text)
+}
+
+func TestPrefer2160BeforeLimit(t *testing.T) {
+	old, prev := d, choices
+	defer func() { d, choices = old, prev }()
+	choices = map[string]choice{}
+	f := &Feed{}
+	d = Data{Feeds: []*Feed{f}}
+	for _, id := range strings.Split("abcdefghijk", "") {
+		f.Items = append(f.Items, demoFilm(id, "Fjorden.2026.1080p."+id))
+	}
+	run := func() []MovieHit {
+		return lookup(context.Background(), "Fjorden", nil, true, resultLimit, "").Hits
+	}
+	if hits := run(); len(hits) != 10 || hits[0].ID != "a" || hits[9].ID != "j" {
+		t.Fatal(hits)
+	}
+	for _, label := range []string{"2160p", "4K", "UHD"} {
+		f.Items = append(f.Items[:11], demoFilm("top", "Nya.Fjorden.2026."+label))
+		if hits := run(); len(hits) != 10 || hits[0].ID != "top" || hits[1].ID != "a" {
+			t.Fatal(label, hits)
+		}
+	}
+	if prefer2160(MovieHit{Pixels: 2160, Score: 100000, Note: "Redan tillagd"}) {
+		t.Fatal("duplicate promoted")
 	}
 }

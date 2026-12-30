@@ -37,7 +37,7 @@ def reg_value(path, name=""):
 
 with tempfile.TemporaryDirectory() as tmp:
     root = Path(tmp) / "Sund test"
-    with zipfile.ZipFile("dist/Sund-0.14-Windows-x64.zip") as archive:
+    with zipfile.ZipFile("dist/Sund-0.15-Windows-x64.zip") as archive:
         archive.extractall(root)
     for filename in ("manifest.json", "worker.js", "sources.js", "popup.html", "popup.js"):
         assert (root / "connect" / filename).is_file()

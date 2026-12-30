@@ -8,6 +8,7 @@ import (
 	"strings"
 	"sync"
 	"time"
+	"unicode/utf16"
 )
 
 type ticket struct {
@@ -167,29 +168,45 @@ func hitDetails(h MovieHit) string {
 	}
 	return text
 }
-func suggestions(hits []MovieHit, key, empty string, offset int) (string, []dg.MessageComponent) {
+// Discord limits message content to 2,000 characters. Leave room for ten
+// numbered entries and keep the original title intact for confirmation.
+func shortResult(s string, maxUnits int) string {
+	units := utf16.Encode([]rune(s))
+	if len(units) <= maxUnits {
+		return s
+	}
+	end := maxUnits - 1
+	if utf16.IsSurrogate(rune(units[end-1])) && units[end-1] < 0xdc00 {
+		end--
+	}
+	return string(utf16.Decode(units[:end])) + "…"
+}
+
+func suggestions(hits []MovieHit, key, empty string) (string, []dg.MessageComponent) {
 	if len(hits) == 0 {
 		return empty, nil
 	}
 	text := "**Sökresultat** · välj inom 5 minuter\n"
-	var buttons []dg.MessageComponent
-	for j, h := range hits[offset:min(len(hits), offset+4)] {
-		i := offset + j
-		text += fmt.Sprintf("\n**%d.** %s", i+1, h.Title+"\n"+hitDetails(h))
-		if h.Note != "" {
-			text += " · " + h.Note
+	var parts, buttons []dg.MessageComponent
+	for i, h := range hits[:min(len(hits), resultLimit)] {
+		details := hitDetails(h)
+		if h.Pixels > 0 {
+			details = strconv.Itoa(h.Pixels) + "p · " + details
 		}
+		if h.Note != "" {
+			details = h.Note + " · " + details
+		}
+		text += fmt.Sprintf("\n**%d.** %s\n%s", i+1, shortResult(h.Title, 105), shortResult(details, 78))
 		buttons = append(buttons, button(key+":"+strconv.Itoa(i), "Välj "+strconv.Itoa(i+1), dg.PrimaryButton))
+		if len(buttons) == 5 {
+			parts = append(parts, row(buttons...)...)
+			buttons = nil
+		}
 	}
-	nav := []dg.MessageComponent{}
-	if offset > 0 {
-		nav = append(nav, button(key+":p"+strconv.Itoa(offset-4), "Föregående", dg.SecondaryButton))
+	if len(buttons) > 0 {
+		parts = append(parts, row(buttons...)...)
 	}
-	if offset+4 < len(hits) {
-		nav = append(nav, button(key+":p"+strconv.Itoa(offset+4), "Visa fler", dg.SecondaryButton))
-	}
-	nav = append(nav, button(key+":cancel", "Avbryt", dg.SecondaryButton))
-	return text, append(row(buttons...), row(nav...)...)
+	return text, append(parts, row(button(key+":cancel", "Avbryt", dg.SecondaryButton))...)
 }
 func (b *bot) message(s *dg.Session, e *dg.MessageCreate) {
 	m := e.Message
@@ -206,10 +223,10 @@ func (b *bot) message(s *dg.Session, e *dg.MessageCreate) {
 		return
 	}
 	mu.Unlock()
-	reply := lookup(b.ctx, q, nil, true, 24, kind)
+	reply := lookup(b.ctx, q, nil, true, resultLimit, kind)
 	hits := reply.Hits
 	k := token()
-	content, buttons := suggestions(hits, k, reply.Reason, 0)
+	content, buttons := suggestions(hits, k, reply.Reason)
 	if b.ctx.Err() != nil {
 		return
 	}
@@ -227,8 +244,6 @@ func (b *bot) message(s *dg.Session, e *dg.MessageCreate) {
 }
 
 type decision struct {
-	Page        []MovieHit
-	Offset      int
 	Hit         MovieHit
 	Action, Key string
 }
@@ -252,13 +267,6 @@ func (b *bot) take(custom, actor, guild, channel, message string) (decision, boo
 	if op == "yes" && r.Choice >= 0 {
 		delete(b.tickets, k)
 		return decision{Hit: r.Hits[r.Choice], Action: op, Key: k}, true
-	}
-	if strings.HasPrefix(op, "p") && r.Choice < 0 {
-		offset, e := strconv.Atoi(op[1:])
-		if e != nil || offset < 0 || offset >= len(r.Hits) || offset%4 != 0 {
-			return decision{}, false
-		}
-		return decision{Page: r.Hits, Offset: offset, Action: "page", Key: k}, true
 	}
 	i, e := strconv.Atoi(op)
 	if e != nil || i < 0 || i >= len(r.Hits) || r.Choice >= 0 {
@@ -295,11 +303,6 @@ func (b *bot) click(s *dg.Session, e *dg.InteractionCreate) {
 		if err != nil {
 			b.status("Kunde inte uppdatera svaret i Discord")
 		}
-	}
-	if v.Action == "page" {
-		text, parts := suggestions(v.Page, v.Key, "", v.Offset)
-		edit(text, parts...)
-		return
 	}
 	if v.Action == "cancel" {
 		edit("Avbrutet. Ingen hämtning beställdes.")

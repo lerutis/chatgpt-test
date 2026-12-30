@@ -1,5 +1,10 @@
 # Versionshistorik
 
+## 0.15.0 · Tio sökförslag
+
+- Sund och Discord visar upp till tio träffar. Matchande 2160p, 4K och UHD prioriteras före övriga upplösningar. Den vanliga ordningen behålls inom grupperna.
+- Alla Discord-val finns i samma meddelande. I Sund kan du filtrera och välja en annan sortering innan de tio förslagen visas.
+
 ## 0.14.0 · Sund Connect och RSS-arkiv
 
 - Valfritt tillägg i mappen connect. Använd inloggningen i Chrome eller Edge för att söka på Superbits, TorrentLeech och TorrentDay. [Installation och felsökning](DISCORD.md#sund-connect).

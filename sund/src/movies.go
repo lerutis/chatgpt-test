@@ -118,9 +118,16 @@ func movieNote(x Item, known map[string]string) string {
 	}
 	return ""
 }
+const resultLimit = 10
+
+// A blocked duplicate or a zero-relevance site result must not get a 4K boost.
+func prefer2160(h MovieHit) bool {
+	return h.Pixels == 2160 && h.Score >= 10000 && !blockedNote(h.Note)
+}
+
 func movies(query string) []MovieHit {
 	hits := rssHits(query)
-	return hits[:min(len(hits), 4)]
+	return hits[:min(len(hits), resultLimit)]
 }
 func rssHits(query string) []MovieHit {
 	hits := []MovieHit{}
@@ -149,10 +156,15 @@ func rssHits(query string) []MovieHit {
 			if note == "Redan tillagd" || note == "Finns i Plex" || note == "Möjlig dubblett" {
 				score -= 50000
 			}
-			hits = append(hits, MovieHit{ID: x.ID, Title: name, Note: note, Kind: x.Kind, Score: score})
+			hits = append(hits, MovieHit{ID: x.ID, Title: name, Pixels: quality(x.Title), Note: note, Kind: x.Kind, Score: score})
 		}
 	}
-	sort.SliceStable(hits, func(i, j int) bool { return hits[i].Score > hits[j].Score })
+	sort.SliceStable(hits, func(i, j int) bool {
+		if prefer2160(hits[i]) != prefer2160(hits[j]) {
+			return prefer2160(hits[i])
+		}
+		return hits[i].Score > hits[j].Score
+	})
 
 	return hits
 }

@@ -31,7 +31,7 @@ body.dragging #fileDrop{display:flex}
 #results{margin-top:18px}#results b{overflow-wrap:anywhere}
 #siteList .row{gap:12px;padding:22px 18px}#siteList .fill{min-width:195px}#siteList small{display:block;margin-top:6px;color:#42596b}#siteList button{font-size:13px}#setup summary{font-weight:400;font-size:12px;color:#567180}aside{overflow:auto}
 </style>
-<aside><b class="brand"><svg viewBox="0 0 28 28" style="stroke:#102839;stroke-width:3"><path d="M4 12 Q9 5 14 11 T24 10 M4 19 Q9 12 14 18 T24 17"/></svg>Sund</b><div class="cap">Bibliotek</div><div id="nav" style="display:contents"></div><div class="fill"></div><button id="session" onclick="sessionDialog()"></button><small style="padding:6px 12px">Sund 0.14 · Egen motor</small></aside>
+<aside><b class="brand"><svg viewBox="0 0 28 28" style="stroke:#102839;stroke-width:3"><path d="M4 12 Q9 5 14 11 T24 10 M4 19 Q9 12 14 18 T24 17"/></svg>Sund</b><div class="cap">Bibliotek</div><div id="nav" style="display:contents"></div><div class="fill"></div><button id="session" onclick="sessionDialog()"></button><small style="padding:6px 12px">Sund 0.15 · Egen motor</small></aside>
 <div id="fileDrop"><b>Släpp för att lägga till</b><small>Välj mapp och bekräfta i nästa steg</small></div><main><header><h1 id="heading"></h1><div id="actions" class="row"></div></header><div class="warn" id="notice" onclick="if(s)go(3);else sessionDialog()"></div><div id="tools" class="bar"></div><div id="content"></div></main><dialog id="modal"></dialog><div id="toast" hidden></div>
 <script>
 if(location.hash.length===44){sessionStorage.setItem('sundKey',location.hash.slice(1));history.replaceState(null,'','/')}
@@ -684,7 +684,7 @@ function searchPage(){
  <select id="typeFilter" aria-label="Typ"><option value="">Alla typer</option><option>Film</option><option>TV</option><option>Standard</option></select>
  <select id="qualityFilter" aria-label="Upplösning"><option value="">Upplösning</option>${[2160,1080,720,480].map(n=>'<option value="'+n+'">'+n+'p</option>').join('')}</select>
  <select id="sizeFilter" aria-label="Storlek"><option value="">Storlek</option><option value="5">Upp till 5 GiB</option><option value="15">Upp till 15 GiB</option><option value="40">Upp till 40 GiB</option><option value="-1">Över 40 GiB</option></select>
- <select id="sortBy" aria-label="Sortera"><option value="">Relevans</option><option value="Seeders">Flest seeders</option><option value="Pixels">Högst upplösning</option><option value="Size">Störst först</option><option value="Date">Nyast först</option></select>${box('freeOnly','Freeleech',false)}</div></div>
+ <select id="sortBy" aria-label="Sortera"><option value="">2160p först · relevans</option><option value="Seeders">Flest seeders</option><option value="Pixels">Högst upplösning</option><option value="Size">Störst först</option><option value="Date">Nyast först</option></select>${box('freeOnly','Freeleech',false)}</div></div>
  <div id="results"></div>`
  const info=$('probeRows'),key=$('catalogKey'),status=$('finderStatus'),results=$('results'),submit=$('findTitle')
  key.oninput=()=>info.replaceChildren()
@@ -709,7 +709,9 @@ function searchPage(){
   const kind=val('typeFilter'),quality=+val('qualityFilter'),size=+val('sizeFilter'),sort=val('sortBy')
   const rows=hits.filter(h=>(!kind||kind===h.Kind)&&(!quality||quality===h.Pixels)&&(!size||(size<0?h.Size>40*2**30:h.Size&&h.Size<=size*2**30))&&(!$('freeOnly').checked||h.Free))
   if(sort)rows.sort((a,b)=>sort==='Date'?b.Date.localeCompare(a.Date):(b[sort]??-1)-(a[sort]??-1))
-  results.innerHTML='<small>'+rows.length+' av '+hits.length+' förslag</small><div class="panel">'+rows.map((h,i)=>`<div class="row"><div class="fill"><b>${esc(h.Title)}</b><div class="sub">${esc([h.Kind,h.Source,h.Size?bytes(h.Size):'',h.Seeders!=null?h.Seeders+' seeders':'',h.Date.slice(0,10)].filter(Boolean).join(' · '))}</div><div class="warn">${esc(h.Note)}</div></div>${h.Free?'<span class="pill">Freeleech</span>':''}<button data-row="${i}" class="small">Välj</button></div>`).join('')+'</div>'
+  const matches=rows.length
+  rows.length=Math.min(10,matches)
+  results.innerHTML='<small>Visar '+rows.length+' av '+matches+' förslag</small><div class="panel">'+rows.map((h,i)=>`<div class="row"><div class="fill"><b>${esc(h.Title)}</b><div class="sub">${esc([h.Kind,h.Source,h.Size?bytes(h.Size):'',h.Seeders!=null?h.Seeders+' seeders':'',h.Date.slice(0,10)].filter(Boolean).join(' · '))}</div><div class="warn">${esc(h.Note)}</div></div>${h.Free?'<span class="pill">Freeleech</span>':''}<button data-row="${i}" class="small">Välj</button></div>`).join('')+'</div>'
   results.querySelectorAll('button').forEach(b=>b.onclick=()=>{
    const h=rows[b.dataset.row]
    dialog('Bekräfta hämtning','<b>'+esc(h.Title)+'</b><p>'+esc(h.Source)+' · '+esc(h.Note)+'</p><label>Mål på '+esc(s.Host)+'<select id="orderKind">'+options(h.Kind)+'</select></label><div id="orderPath" class="path"></div>','Hämta',async()=>{
@@ -782,7 +784,7 @@ function discordPage(){
  $('testSearch').onsubmit=async e=>{
  e.preventDefault();let out=$('movieResults');out.textContent='Söker…'
  try{let v=await api('preview',{Value:val('movieQuery')})
- out.innerHTML=v.Hits.map((h,i)=>'<div class="row" style="border-top:1px solid #e6ebef;padding:12px 0"><span class="pill">'+(i+1)+'</span><b class="fill">'+esc(h.Kind||'')+' · '+esc(h.Source||'RSS')+' · '+esc(h.Title)+'</b>'+(h.Note?'<span class="pill warn">'+esc(h.Note)+'</span>':'')+'</div>').join('')||'<p>'+esc(v.Reason||'Ingen träff i RSS-indexet.')+'</p>'
+ out.innerHTML=v.Hits.slice(0,10).map((h,i)=>'<div class="row" style="border-top:1px solid #e6ebef;padding:12px 0"><span class="pill">'+(i+1)+'</span><b class="fill">'+esc(h.Kind||'')+' · '+esc(h.Source||'RSS')+' · '+esc(h.Title)+'</b>'+(h.Note?'<span class="pill warn">'+esc(h.Note)+'</span>':'')+'</div>').join('')||'<p>'+esc(v.Reason||'Ingen träff i RSS-indexet.')+'</p>'
  }catch(err){out.textContent=err.message}}
 }
 

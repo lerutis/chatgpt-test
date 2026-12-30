@@ -633,7 +633,7 @@ func runApp(dir string, ready chan bool) {
 			serverError = e.Error()
 		}
 	}
-	logEvent("System", "Sund 0.14 startad")
+	logEvent("System", "Sund 0.15 startad")
 	if e = save(); e != nil {
 		panic(e)
 	}
