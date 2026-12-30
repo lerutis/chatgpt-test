@@ -1,0 +1,49 @@
+name: Vila Android
+on:
+  push:
+    branches: [main]
+    paths: ['vila/**', '.github/workflows/vila.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.11.1'
+      - uses: actions/cache@v4
+        with:
+          path: ~/.android/debug.keystore
+          key: vila-debug-v1
+      - working-directory: vila
+        run: gradle testDebugUnitTest assembleDebug
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Vila
+          path: vila/build/outputs/apk/debug/*.apk
+          if-no-files-found: error
+  publish:
+    needs: build
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: Vila
+      - env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          mv *.apk Vila.apk
+          sha256sum Vila.apk > SHA256SUMS
+          gh release create "vila-$GITHUB_RUN_NUMBER" Vila.apk SHA256SUMS --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --prerelease --title "Vila · Android #$GITHUB_RUN_NUMBER" --notes "Testversion för Android 8+. Debugsignerad. Se vila/README.md."
