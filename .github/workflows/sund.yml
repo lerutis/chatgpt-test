@@ -208,7 +208,10 @@ jobs:
         run: |
           $ErrorActionPreference = 'Stop'
           if (!$env:CERT_SHA256) {
-            Write-Warning "No publisher configured. Publication is on hold."
+            Write-Warning "No publisher configured. Only an explicitly requested unsigned prerelease is eligible."
+            $file = Join-Path $env:RUNNER_TEMP 'sund-review/Sund.exe'
+            if ((Get-AuthenticodeSignature $file).Status -ne 'NotSigned') { throw 'Unexpected publisher status' }
+            'verified=unsigned' >> $env:GITHUB_OUTPUT
             exit 0
           }
           $exe = Join-Path $env:RUNNER_TEMP 'sund-review/Sund.exe'
@@ -221,7 +224,7 @@ jobs:
           SUND_RUNNER: ${{ runner.environment }}
         working-directory: sund
   release:
-    if: needs.windows.outputs.verified == 'true' && github.ref == 'refs/heads/main' && github.event_name != 'pull_request' && github.repository == 'lerutis/chatgpt-test'
+    if: (needs.windows.outputs.verified == 'true' || (needs.windows.outputs.verified == 'unsigned' && startsWith(github.event.head_commit.message, '[sund-publish]'))) && github.ref == 'refs/heads/main' && github.event_name != 'pull_request' && github.repository == 'lerutis/chatgpt-test'
     needs: [build, windows]
     runs-on: ubuntu-latest
     permissions:
@@ -232,15 +235,47 @@ jobs:
         with:
           name: Sund-Windows
           path: dist
-      - name: Publicera Sund med filimport
+      - name: Publicera testversion och uppdatera Sunds nedladdningssida
         env:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
+          PUBLISHER: ${{ needs.windows.outputs.verified }}
         run: |
           set -euo pipefail
           cd dist
           sha256sum -c SHA256SUMS.txt
-          if test -f Sund-0.10-Windows-x64.zip; then echo "0.10 on hold"; exit 0; fi
-          if ! gh release view sund-v0.13.0 >/dev/null 2>&1; then
-            gh release create sund-v0.13.0 Sund-0.13-Windows-x64.zip transmission-4.1.5.tar.xz SHA256SUMS.txt --target "$GITHUB_SHA" --prerelease --title "Sund 0.13.0 · Windows x64" --notes "Testversion med verifierad utgivarsignatur för Sund.exe. Hämta Sund-0.13-Windows-x64.zip under Assets. Egen motor baserad på Transmission 4.1.5. Packa upp hela ZIP-filen. Befintliga överföringar i externa Transmission lämnas kvar där. Se DISCORD.md och LAS-MIG.txt före installation."
+          files=(Sund-*-Windows-x64.zip)
+          [[ ${#files[@]} == 1 && -f "${files[0]}" ]]
+          zip=${files[0]}
+          [[ "$zip" =~ ^Sund-([0-9]+\.[0-9]+)-Windows-x64\.zip$ ]]
+          version=${BASH_REMATCH[1]}
+          tag="sund-v$version.0"
+          [[ "$version" != 0.10 && "$version" != 0.12 && "$version" != 0.9 ]]
+          label="Signerad testversion"
+          if [[ "$PUBLISHER" == unsigned ]]; then
+            label="Osignerad testversion"
+          else
+            [[ "$PUBLISHER" == true ]]
           fi
+          if gh release view "$tag" >/dev/null 2>&1; then
+            echo "Versionen finns redan och lämnas oförändrad."
+            exit 0
+          fi
+          [[ "$(gh api "repos/$GH_REPO/commits/main" --jq .sha)" == "$GITHUB_SHA" ]]
+          gh release create "$tag" "$zip" transmission-*.tar.xz SHA256SUMS.txt --target "$GITHUB_SHA" --prerelease --title "Sund $version · Windows x64 · $label" --notes "$label. Hämta $zip och packa upp hela paketet. Sund.exe behöver mappen engine. Windows-test och Defender-kontroll genomförda i GitHub Actions. Tidigare versioner har flaggats av Defender. Om du får en varning, låt filen ligga i karantän. Se https://github.com/$GH_REPO/tree/main/sund/security"
+          mkdir -p verify
+          gh release download "$tag" -p "$zip" -D verify
+          cmp "$zip" "verify/$zip"
+          gh api "repos/$GH_REPO/contents/sund/README.md?ref=main" > page.json
+          base="https://github.com/$GH_REPO/releases"
+          export LINE="**[Hämta Sund $version för Windows x64 (ZIP)]($base/download/$tag/$zip)** · $label · [Kontrollsummor och källkod]($base/tag/$tag)"
+          python - <<'PY'
+          import base64, json, os, re
+          page = json.load(open("page.json"))
+          text = base64.b64decode(page["content"]).decode()
+          text, count = re.subn(r"<!-- sund-download -->.*?<!-- /sund-download -->", lambda _: "<!-- sund-download -->\n"+os.environ["LINE"]+"\n<!-- /sund-download -->", text, flags=re.S)
+          assert count == 1
+          json.dump(dict(message="Uppdatera Sunds nedladdningslänk", branch="main", sha=page["sha"], content=base64.b64encode(text.encode()).decode()),open("update.json","w"))
+          PY
+          gh api -X PUT "repos/$GH_REPO/contents/sund/README.md" --input update.json --silent
+          echo "$LINE" >> "$GITHUB_STEP_SUMMARY"

@@ -2,12 +2,14 @@
 
 Fristående svensk torrentklient för Windows med RSS, automatisk uppackning och valfri Plex-koppling. Samma program styr en lokal dator eller en fjärrserver.
 
-## Sund 0.12 för Windows x64
+## Ladda ner Sund för Windows x64
+
+<!-- sund-download -->
+[Se publicerade versioner av Sund](https://github.com/lerutis/chatgpt-test/releases?q=Sund)
+<!-- /sund-download -->
 
 > [!WARNING]
-> Windows Defender har flaggat Sund.exe i versionerna 0.9 och 0.12. Orsaken är inte fastställd. Avvakta med installation och körning. [Säkerhetsgranskning och underlag för Microsoft](security/README.md).
-
-[Hämta Sund 0.12 för Windows x64](https://github.com/lerutis/chatgpt-test/releases/download/sund-v0.12.0/Sund-0.12-Windows-x64.zip) · [Källkod till Transmission 4.1.5 och kontrollsummor](https://github.com/lerutis/chatgpt-test/releases/tag/sund-v0.12.0)
+> Defender har flaggat tidigare versioner av Sund, bland annat 0.9 och 0.12. Orsaken utreds. Om Defender varnar, låt filen ligga i karantän. [Säkerhetsgranskning och underlag för Microsoft](security/README.md).
 
 Packa upp hela ZIP-filen och starta **Sund.exe**. Mappen **engine** måste ligga kvar bredvid programmet. Sund startar och stoppar sin egen Transmission-motor. Den har en egen kö och kräver ingen separat installation.
 
@@ -16,6 +18,8 @@ Packa upp hela ZIP-filen och starta **Sund.exe**. Mappen **engine** måste ligga
 **Mobil på hemnätet** · Välj Inställningar → Transmission-app på LAN → Aktivera LAN. Välj hemnät om servern har flera nät. Ange serverns IP i appen, port 9287, SSL av och inloggning av. Standardvägen är `/transmission/rpc`. Alla på valt subnät kan styra kön och ta bort filer. Trafiken är okrypterad. Aktivera bara på ett betrott nät.
 
 ## Tidigare versioner
+
+[Sund 0.12 · under utredning](https://github.com/lerutis/chatgpt-test/releases/tag/sund-v0.12.0)
 
 > [!WARNING]
 > **Sund 0.10 är under utredning.** Windows har rapporterat en trojan i Sund.exe. [Kontrollbygget på GitHub](https://github.com/lerutis/chatgpt-test/actions/runs/52266289169) gav samma EXE-fil och Defender hittade inga hot där. Orsaken till larmet är fortfarande okänd. Avvakta med att köra 0.10 och behåll flaggade filer i karantän.
