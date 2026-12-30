@@ -4,11 +4,15 @@
 
 A lightweight Android 8+ podcast player built with Kotlin, Jetpack Compose and Media3.
 
+## [Download Podder4U 0.2.4 for Android (ZIP)](https://github.com/lerutis/chatgpt-test/actions/runs/52651540877/artifacts/18200326352)
+
+Sign in to GitHub, download the ZIP, extract it and open **Podder4U.apk** on your phone. Requires Android 8 or later.
+
 ## Install
 
 Version 0.2 uses a separate application ID so 0.1.1 remains installed with its data. Subscriptions and progress do not automatically transfer. Reimport your original OPML file or follow your shows in the new app. The new launcher has five tabs.
 
-Open [Android builds](https://github.com/lerutis/chatgpt-test/actions/workflows/podder4u.yml), choose a successful run and download the **Podder4U** artifact while signed into GitHub. Extract the ZIP and open **Podder4U.apk**. This is a debug build. If the build cache expires, the signing key may change and require a reinstall, which removes local data.
+If the link expires, open [Android builds](https://github.com/lerutis/chatgpt-test/actions/workflows/podder4u.yml) and download the **Podder4U** artifact from a successful run. This is a debug build. If the build cache expires, the signing key may change and require a reinstall, which removes local data.
 
 ## Listen
 
