@@ -5,7 +5,7 @@ Fristående svensk torrentklient för Windows med RSS, automatisk uppackning och
 ## Ladda ner Sund för Windows x64
 
 <!-- sund-download -->
-**[Hämta Sund 0.13 för Windows x64 (ZIP)](https://github.com/lerutis/chatgpt-test/releases/download/sund-v0.13.0/Sund-0.13-Windows-x64.zip)** · Osignerad testversion · [Kontrollsummor och källkod](https://github.com/lerutis/chatgpt-test/releases/tag/sund-v0.13.0)
+[Hämta Sund 0.13 för Windows x64 (ZIP)](https://github.com/lerutis/chatgpt-test/releases/download/sund-v0.13.0/Sund-0.13-Windows-x64.zip) · Osignerad testversion · [Filer och kontrollsummor](https://github.com/lerutis/chatgpt-test/releases/tag/sund-v0.13.0)
 <!-- /sund-download -->
 
 > [!WARNING]
@@ -22,13 +22,16 @@ Packa upp hela ZIP-filen och starta **Sund.exe**. Mappen **engine** måste ligga
 ## Tidigare versioner
 
 <!-- sund-archive -->
-[Sund 0.12 · under utredning](https://github.com/lerutis/chatgpt-test/releases/download/sund-v0.12.0/Sund-0.12-Windows-x64.zip)
-
-> [!WARNING]
-> **Sund 0.10 är under utredning.** Windows har rapporterat en trojan i Sund.exe. [Kontrollbygget på GitHub](https://github.com/lerutis/chatgpt-test/actions/runs/52266289169) gav samma EXE-fil och Defender hittade inga hot där. Orsaken till larmet är fortfarande okänd. Avvakta med att köra 0.10 och behåll flaggade filer i karantän.
-
-- [Sund 0.9 för Windows x64 – ZIP](https://github.com/lerutis/chatgpt-test/raw/refs/heads/main/sund/downloads/Sund-0.9-Windows-x64.zip) · föregående testversion
-- [Sund 0.10 för Windows x64 – ZIP](https://github.com/lerutis/chatgpt-test/raw/refs/heads/main/sund/downloads/Sund-0.10-Windows-x64.zip) · under utredning
+- [Hämta Sund 0.12 för Windows x64 (ZIP)](https://github.com/lerutis/chatgpt-test/releases/download/sund-v0.12.0/Sund-0.12-Windows-x64.zip) · Defender-larm · avvakta med installation · [Filer och kontrollsummor](https://github.com/lerutis/chatgpt-test/releases/tag/sund-v0.12.0)
+- [Hämta Sund 0.11 för Windows x64 (ZIP)](https://github.com/lerutis/chatgpt-test/releases/download/sund-v0.11.0/Sund-0.11-Windows-x64.zip) · Testversion · [Filer och kontrollsummor](https://github.com/lerutis/chatgpt-test/releases/tag/sund-v0.11.0)
+- [Hämta Sund 0.10 för Windows x64 (ZIP)](https://github.com/lerutis/chatgpt-test/releases/download/sund-v0.10.0/Sund-0.10-Windows-x64.zip) · Defender-larm · avvakta med installation · [Filer och kontrollsummor](https://github.com/lerutis/chatgpt-test/releases/tag/sund-v0.10.0)
+- [Hämta Sund 0.9 för Windows x64 (ZIP)](https://github.com/lerutis/chatgpt-test/releases/download/sund-v0.9.0/Sund-0.9-Windows-x64.zip) · Defender-larm · avvakta med installation · [Filer och kontrollsummor](https://github.com/lerutis/chatgpt-test/releases/tag/sund-v0.9.0)
+- [Hämta Sund 0.8 för Windows x64 (ZIP)](https://github.com/lerutis/chatgpt-test/releases/download/sund-v0.8.0/Sund-0.8-Windows-x64.zip) · Testversion · [Filer och kontrollsummor](https://github.com/lerutis/chatgpt-test/releases/tag/sund-v0.8.0)
+- [Hämta Sund 0.7 för Windows x64 (ZIP)](https://github.com/lerutis/chatgpt-test/releases/download/sund-v0.7.0/Sund-0.7-Windows-x64.zip) · Testversion · [Filer och kontrollsummor](https://github.com/lerutis/chatgpt-test/releases/tag/sund-v0.7.0)
+- [Hämta Sund 0.6 för Windows x64 (ZIP)](https://github.com/lerutis/chatgpt-test/releases/download/sund-v0.6.0/Sund-0.6-Windows-x64.zip) · Testversion · [Filer och kontrollsummor](https://github.com/lerutis/chatgpt-test/releases/tag/sund-v0.6.0)
+- [Hämta Sund 0.5 för Windows x64 (ZIP)](https://github.com/lerutis/chatgpt-test/releases/download/sund-v0.5.0/Sund-0.5-Windows-x64.zip) · Testversion · [Filer och kontrollsummor](https://github.com/lerutis/chatgpt-test/releases/tag/sund-v0.5.0)
+- [Hämta Sund 0.4 för Windows x64 (ZIP)](https://github.com/lerutis/chatgpt-test/releases/download/sund-v0.4.0/Sund-0.4-Windows-x64.zip) · Testversion · [Filer och kontrollsummor](https://github.com/lerutis/chatgpt-test/releases/tag/sund-v0.4.0)
+- [Hämta Sund 0.3 för Windows x64 (ZIP)](https://github.com/lerutis/chatgpt-test/releases/download/sund-v0.3.0/Sund-0.3-Windows-x64.zip) · Testversion · [Filer och kontrollsummor](https://github.com/lerutis/chatgpt-test/releases/tag/sund-v0.3.0)
 <!-- /sund-archive -->
 
 [SHA-256 för 0.3–0.10](downloads/SHA256SUMS.txt) · [Installationsguide](LAS-MIG.txt) · [Versionshistorik](CHANGELOG.md)
