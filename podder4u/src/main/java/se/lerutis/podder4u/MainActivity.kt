@@ -14,6 +14,9 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.*
 import androidx.compose.material3.*
+import androidx.compose.material3.pulltorefresh.PullToRefreshBox
+import androidx.compose.runtime.saveable.rememberSaveableStateHolder
+import androidx.core.view.WindowCompat
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.*
@@ -39,9 +42,25 @@ class MainActivity : ComponentActivity() {
         super.onCreate(state)
         enableEdgeToEdge()
         setContent {
-            MaterialTheme(colorScheme = darkColorScheme(primary = Lilac, secondary = Mint,
-                background = Ink, surface = Ink, surfaceVariant = Panel, secondaryContainer = Color(0xff393456))) {
-                Surface(Modifier.fillMaxSize()) { App(controller) }
+            val prefs = remember { getSharedPreferences("podder4u",0) }
+            var theme by remember { mutableStateOf(prefs.getString("theme","System") ?: "System") }
+            val dark = theme == "Dark" || (theme == "System" && isSystemInDarkTheme())
+            SideEffect {
+                val bars = WindowCompat.getInsetsController(window, window.decorView)
+                bars.isAppearanceLightStatusBars = !dark
+                bars.isAppearanceLightNavigationBars = !dark
+            }
+            val colors = if (dark) darkColorScheme(primary = Color(0xffC6B4FF), secondary = Color(0xff9EEAD4),
+                background = Color(0xff10101C), surface = Color(0xff10101C), surfaceVariant = Color(0xff202035),
+                onSurfaceVariant = Color(0xffBCBACE), secondaryContainer = Color(0xff393456))
+            else lightColorScheme(primary = Color(0xff5B419E), secondary = Color(0xff086A5A),
+                background = Color(0xffFAF9FF), surface = Color(0xffFAF9FF), surfaceVariant = Color(0xffEEEBF8),
+                onSurfaceVariant = Color(0xff555368), secondaryContainer = Color(0xffE4DAFF))
+            MaterialTheme(colorScheme = colors) {
+                Surface(Modifier.fillMaxSize()) { App(controller, theme) {
+                    theme = it
+                    prefs.edit().putString("theme",it).apply()
+                } }
             }
         }
     }
@@ -58,11 +77,11 @@ class MainActivity : ComponentActivity() {
         super.onStop()
     }
 }
-private val Ink = Color(0xff10101C)
-private val Panel = Color(0xff202035)
-private val Lilac = Color(0xffC6B4FF)
-private val Mint = Color(0xff9EEAD4)
-private val Muted = Color(0xffBCBACE)
+private val Ink @Composable get() = MaterialTheme.colorScheme.background
+private val Panel @Composable get() = MaterialTheme.colorScheme.surfaceVariant
+private val Lilac @Composable get() = MaterialTheme.colorScheme.primary
+private val Mint @Composable get() = MaterialTheme.colorScheme.secondary
+private val Muted @Composable get() = MaterialTheme.colorScheme.onSurfaceVariant
 private val round = RoundedCornerShape(22.dp)
 private fun time(ms: Long): String {
     val s = ms.coerceAtLeast(0) / 1000
@@ -72,7 +91,7 @@ private fun time(ms: Long): String {
 @Composable private fun Cover(url: String, size: Int) {
     Box(Modifier.size(size.dp).clip(RoundedCornerShape((size/5).dp))
         .background(Brush.linearGradient(listOf(Color(0xff514782), Color(0xff312954)))), Alignment.Center) {
-        Icon(Icons.Rounded.GraphicEq, null, Modifier.fillMaxSize(.55f), tint = Mint)
+        Icon(Icons.Rounded.GraphicEq, null, Modifier.fillMaxSize(.55f), tint = Color.White)
         if (url.isNotBlank()) AsyncImage(url, null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
     }
 }
@@ -83,12 +102,20 @@ private fun time(ms: Long): String {
     }
 }
 
-@Composable private fun App(p: MediaController?) {
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable private fun App(p: MediaController?, theme: String, changeTheme: (String) -> Unit) {
     val context = LocalContext.current
     val prefs = remember { context.getSharedPreferences("podder4u", 0) }
     val lib = remember { Library(context) }
-    var shows by remember { mutableStateOf(lib.load()) }
-    var tab by rememberSaveable { mutableIntStateOf(if (shows.isEmpty()) 1 else 0) }
+    var shows by remember { mutableStateOf(emptyList<Show>()) }
+    var ready by remember { mutableStateOf(false) }
+    var compact by remember { mutableStateOf(prefs.getBoolean("compact",false)) }
+    var remove by remember { mutableStateOf<Show?>(null) }
+    var refreshing by remember { mutableStateOf(false) }
+    var oldest by remember { mutableStateOf(prefs.getBoolean("oldest",false)) }
+    var filter by rememberSaveable { mutableStateOf("") }
+    var progressOnly by rememberSaveable { mutableStateOf(false) }
+    var tab by rememberSaveable { mutableIntStateOf(-1) }
     var region by rememberSaveable { mutableStateOf(prefs.getString("region","SE + US") ?: "SE + US") }
     var addFeed by remember { mutableStateOf(false) }
     var feedUrl by rememberSaveable { mutableStateOf("") }
@@ -114,6 +141,39 @@ private fun time(ms: Long): String {
     suspend fun store(list: List<Show>) {
         withContext(Dispatchers.IO) { lib.write(list) }
         shows = list
+    }
+    fun refresh(target: Show? = null, missing: Boolean = false) {
+        if (busy || refreshing) return
+        val source = if (target != null) listOf(target) else shows.filter { !missing || it.episodes.isEmpty() }
+        if (source.isEmpty()) return
+        refreshing = true
+        scope.launch {
+            try {
+                val fresh = fetchShows(source)
+                while (busy) delay(50)
+                busy = true
+                try {
+                    if (target != null && detail?.url == target.url) detail = fresh[target.url] ?: target
+                    if (fresh.isNotEmpty()) store(shows.map { fresh[it.url] ?: it })
+                    if (fresh.size < source.size) note("Could not update ${source.size - fresh.size} feeds. Saved episodes kept.")
+                    else if (!missing) note("Up to date")
+                } finally { busy = false }
+            } catch (e: CancellationException) { throw e }
+            catch (_: Exception) { note("Could not save refresh") }
+            finally { refreshing = false }
+        }
+    }
+    LaunchedEffect(lib) {
+        shows = withContext(Dispatchers.IO) { lib.load() }
+        if (tab == -1) tab = if (shows.isEmpty()) 1 else if (prefs.getBoolean("first",true)) 3 else 0
+        ready = true
+    }
+    LaunchedEffect(tab, ready) { if (ready && tab == 3 && !busy) refresh(missing = true) }
+    val exporter = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("text/xml")) { uri ->
+        if (uri != null) runTask {
+            withContext(Dispatchers.IO) { context.contentResolver.openOutputStream(uri)!!.use { exportOpml(it, shows) } }
+            note("Subscriptions exported")
+        }
     }
     val importer = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
         if (uri != null) runTask {
@@ -167,8 +227,9 @@ private fun time(ms: Long): String {
     }
     fun toggle() { if (playing) p?.pause() else play(ep) }
     val timerLabel = when (timer) { -1L -> "Episode end"; 0L -> "Sleep timer"; else -> time(timer-now+999) }
-    val tabs = listOf("Library","Search","Player")
-    val icons = listOf(Icons.Rounded.LibraryMusic, Icons.Rounded.Search, Icons.Rounded.Headphones)
+    if (!ready) { Box(Modifier.fillMaxSize(), Alignment.Center) { CircularProgressIndicator() }; return }
+    val tabs = listOf("Library","Search","Player","Episodes","Settings")
+    val icons = listOf(Icons.Rounded.LibraryMusic, Icons.Rounded.Search, Icons.Rounded.Headphones, Icons.Rounded.List, Icons.Rounded.Settings)
     BackHandler(detail != null || tab == 2) { if (detail != null) detail = null else tab = 0 }
     Scaffold(snackbarHost = { SnackbarHost(snack) }, bottomBar = {
         Column {
@@ -181,14 +242,25 @@ private fun time(ms: Long): String {
                 FilledIconButton({ toggle() }) { Icon(if (playing) Icons.Rounded.Pause else Icons.Rounded.PlayArrow, "Play or pause") }
             }
             NavigationBar(containerColor = Ink) {
-                tabs.forEachIndexed { i, t ->
-                    NavigationBarItem(tab == i, { tab = i; detail = null }, { Icon(icons[i], null) }, label = { Text(t) })
+                listOf(3,0,1,2,4).forEach { i ->
+                    val t = tabs[i]
+                    NavigationBarItem(tab == i, { tab = i; detail = null }, { Icon(icons[i], null) }, label = { Text(t, fontSize = 11.sp, maxLines = 1) })
                 }
             }
         }
     }) { insets ->
         val show = detail
-        LazyColumn(Modifier.padding(insets).fillMaxSize(), contentPadding = PaddingValues(20.dp),
+        val states = rememberSaveableStateHolder()
+        val refreshable = show != null || tab == 3 || tab == 0
+        val rows = remember(shows, filter, oldest, progressOnly, current?.mediaId, tab, playing) {
+            if (tab != 3) emptyList() else shows.flatMap { it.episodes }.distinctBy { it.url }
+                .filter { (filter.isBlank() || it.name.contains(filter,true) || it.show.contains(filter,true)) &&
+                    (!progressOnly || prefs.getLong("pos:${it.url}",0) > 0 || it.url == current?.mediaId) }
+                .sortedBy { if (it.timestamp == 0L) Long.MAX_VALUE else if (oldest) it.timestamp else -it.timestamp }
+        }
+        states.SaveableStateProvider(if (show == null) "tab$tab" else "details") {
+        @Composable fun Content() {
+        LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(20.dp),
             verticalArrangement = Arrangement.spacedBy(14.dp)) {
             item {
                 Row(verticalAlignment = Alignment.CenterVertically) {
@@ -200,7 +272,7 @@ private fun time(ms: Long): String {
                     }
                     if (tab == 0 && show == null) TextButton({ importer.launch(arrayOf("*/*")) }, enabled = !busy) { Text("Import OPML") }
                 }
-                if (busy) LinearProgressIndicator(Modifier.fillMaxWidth())
+                if (busy || (refreshing && !refreshable)) LinearProgressIndicator(Modifier.fillMaxWidth())
             }
             if (show != null) {
                 item {
@@ -209,8 +281,7 @@ private fun time(ms: Long): String {
                         Column(Modifier.padding(start = 16.dp)) {
                             Text(show.name, style = MaterialTheme.typography.titleLarge)
                             val followed = shows.any { it.url == show.url }
-                            FilledTonalButton({ runTask { store(if (followed) shows.filterNot { it.url == show.url }
-                                else listOf(show.copy(episodes = emptyList())) + shows) } }, enabled = !busy) {
+                            FilledTonalButton({ if (followed) remove = show else runTask { store(listOf(show) + shows) } }, enabled = !busy) {
                                 Text(if (followed) "Unfollow" else "Follow")
                             }
                         }
@@ -219,7 +290,57 @@ private fun time(ms: Long): String {
                 items(show.episodes) { e ->
                     Row(Modifier.fillMaxWidth().clickable { play(e) }.padding(vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
                         Icon(Icons.Rounded.PlayCircle,"Play", tint = Mint, modifier = Modifier.size(34.dp))
-                        Label(e.name, e.date, Modifier.weight(1f).padding(horizontal = 12.dp))
+                        Label(e.name, e.date.take(16), Modifier.weight(1f).padding(horizontal = 12.dp))
+                        IconButton({ play(e, true) }) { Icon(Icons.Rounded.AddToQueue,"Add to queue") }
+                    }
+                    HorizontalDivider(color = Panel)
+                }
+            } else if (tab == 4) {
+                item {
+                    Settings(prefs, theme, changeTheme, compact, {
+                        compact = it
+                        prefs.edit().putBoolean("compact",it).apply()
+                    }) { exporter.launch("Podder4U.opml") }
+                }
+            } else if (tab == 3) {
+                item {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Text("Episodes", Modifier.weight(1f), fontSize = 32.sp, fontWeight = FontWeight.Bold)
+                        IconButton({ refresh() }, enabled = !busy && !refreshing && shows.isNotEmpty()) {
+                            Icon(Icons.Rounded.Refresh,"Refresh episodes")
+                        }
+                    }
+                    if (shows.isNotEmpty()) {
+                        Text("Pull down to refresh", color = Muted, fontSize = 13.sp)
+                        Spacer(Modifier.height(10.dp))
+                        OutlinedTextField(filter, { filter = it }, Modifier.fillMaxWidth(), shape = round, singleLine = true,
+                            placeholder = { Text("Filter by title or podcast") },
+                            trailingIcon = { if (filter.isNotEmpty()) IconButton({filter = ""}) { Icon(Icons.Rounded.Close,"Clear") } })
+                        Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                            FilterChip(progressOnly, {progressOnly = !progressOnly}, { Text("In progress") })
+                            AssistChip({
+                                oldest = !oldest
+                                prefs.edit().putBoolean("oldest",oldest).apply()
+                            }, { Text(if (oldest) "Oldest first ↑" else "Newest first ↓") })
+                        }
+                    }
+                }
+                if (shows.isEmpty()) item {
+                    Text("Follow a podcast to see its episodes here.")
+                    Button({ tab = 1 }) { Text("Discover") }
+                } else if (rows.isEmpty()) item { Text(if (refreshing) "Updating feeds…" else "No matching episodes") }
+                items(rows, key = { it.url }) { e ->
+                    Row(Modifier.fillMaxWidth().clip(round).clickable { play(e) }.padding(vertical = if (compact) 1.dp else 7.dp),
+                        verticalAlignment = Alignment.CenterVertically) {
+                        Cover(e.art, if (compact) 40 else 60)
+                        Column(Modifier.weight(1f).padding(horizontal = 10.dp)) {
+                            val date = remember(e.timestamp) { if (e.timestamp > 0) java.time.Instant.ofEpochMilli(e.timestamp)
+                                .atZone(java.time.ZoneId.systemDefault()).toLocalDate().toString() else "" }
+                            Text(e.show, color = Mint, fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                            Text(e.name, fontWeight = FontWeight.SemiBold, maxLines = if (compact) 1 else 2, overflow = TextOverflow.Ellipsis)
+                            val saved = prefs.getLong("pos:${e.url}",0)
+                            if (!compact || saved > 0) Text(if (saved > 0) "$date · Resume ${time(saved)}" else date, color = Muted, fontSize = 12.sp)
+                        }
                         IconButton({ play(e, true) }) { Icon(Icons.Rounded.AddToQueue,"Add to queue") }
                     }
                     HorizontalDivider(color = Panel)
@@ -261,7 +382,7 @@ private fun time(ms: Long): String {
                     }
                     if (results.isEmpty()) {
                         Spacer(Modifier.height(20.dp))
-                        Column(Modifier.fillMaxWidth().clip(round).background(Brush.linearGradient(listOf(Color(0xff38305D), Panel))).padding(22.dp)) {
+                        Column(Modifier.fillMaxWidth().clip(round).background(Brush.linearGradient(listOf(MaterialTheme.colorScheme.secondaryContainer, Panel))).padding(22.dp)) {
                             Icon(Icons.Rounded.GraphicEq, null, Modifier.size(42.dp), tint = Mint)
                             Text("What are you into?", fontSize = 23.sp, fontWeight = FontWeight.Bold)
                             Text("Search Apple Podcasts by name or paste a direct HTTPS feed URL.", color = Muted)
@@ -280,12 +401,14 @@ private fun time(ms: Long): String {
                         runTask {
                             val loaded = withContext(Dispatchers.IO) { if (s.episodes.isEmpty()) feed(s.url) else s }
                             detail = loaded.copy(art = loaded.art.ifBlank { s.art })
-                            if (s.art.isBlank() && shows.contains(s)) store(shows.map { if (it == s) loaded.copy(episodes = emptyList()) else it })
+                            if (s.art.isBlank() && shows.contains(s)) store(shows.map { if (it == s) loaded else it })
                         }
                     }.padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
                         Cover(s.art, 64)
                         Label(s.name, Uri.parse(s.url).host.orEmpty(), Modifier.weight(1f).padding(horizontal = 14.dp))
-                        Icon(Icons.Rounded.ChevronRight,null, tint = Muted)
+                        if (tab == 0) IconButton({ remove = s }, enabled = !busy) {
+                            Icon(Icons.Rounded.RemoveCircleOutline, "Unfollow ${s.name}", tint = Muted)
+                        } else Icon(Icons.Rounded.ChevronRight,null, tint = Muted)
                     }
                 }
             } else if (ep.url.isEmpty()) item {
@@ -337,6 +460,26 @@ private fun time(ms: Long): String {
                 }
             }
         }
+        }
+        Box(Modifier.padding(insets).fillMaxSize()) {
+            if (refreshable) PullToRefreshBox(isRefreshing = refreshing, onRefresh = { refresh(show) },
+                modifier = Modifier.fillMaxSize()) { Content() }
+            else Content()
+        }
+        }
+    }
+    remove?.let { target ->
+        AlertDialog(onDismissRequest = { remove = null }, title = { Text("Unfollow podcast?") },
+            text = { Text("Remove ${target.name} from Library and Episodes? Your listening positions will be kept.") },
+            confirmButton = { TextButton({
+                runTask {
+                    store(shows.filterNot { it.url == target.url })
+                    if (detail?.url == target.url) detail = null
+                    remove = null
+                    note("Podcast removed")
+                }
+            }, enabled = !busy) { Text("Unfollow") } },
+            dismissButton = { TextButton({ remove = null }) { Text("Cancel") } })
     }
     if (addFeed) AlertDialog(
         onDismissRequest = { addFeed = false },
@@ -353,7 +496,7 @@ private fun time(ms: Long): String {
                 addFeed = false
                 runTask {
                     val loaded = withContext(Dispatchers.IO) { feed(url) }
-                    store(listOf(loaded.copy(episodes = emptyList())) + shows.filterNot { it.url == url })
+                    store(listOf(loaded) + shows.filterNot { it.url == url })
                     feedUrl = ""
                     tab = 0
                     detail = loaded

@@ -42,18 +42,38 @@ class Radio : MediaSessionService(), Player.Listener {
     }
     override fun onGetSession(controllerInfo: MediaSession.ControllerInfo) = session
 
-    fun arm(minutes: Int) {
+    private var skipSession = false
+    private var automatic = false
+    private val boundary = Runnable { schedule() }
+
+    fun schedule(changed: Boolean = false) {
+        handler.removeCallbacks(boundary)
+        if (changed && automatic) arm(0)
+        if (changed) skipSession = false
+        if (!player.isPlaying || !prefs.getBoolean("night", false)) return
+        val window = Window(prefs.getInt("from",1320), prefs.getInt("to",420))
+        val now = java.time.ZonedDateTime.now()
+        if (window.contains(now.hour * 60 + now.minute) && !skipSession && timer.value == 0L)
+            arm(prefs.getInt("nightLength",30), true)
+        handler.postDelayed(boundary, window.untilNextStart(now))
+    }
+
+    fun arm(minutes: Int, auto: Boolean = false) {
+        skipSession = minutes == 0 && player.playWhenReady
+        automatic = auto && minutes != 0
         clock.set(minutes, elapsedRealtime())
         player.setPauseAtEndOfMediaItems(clock.end)
         timer.value = if (clock.end) -1L else clock.deadline
         checkTime()
     }
+    fun refreshFade() = checkTime()
     private fun checkTime() {
         handler.removeCallbacks(tick)
         val now = elapsedRealtime()
         val fade = prefs.getBoolean("fade", true)
         val gain = clock.gain(now, fade)
         if (gain == 0f) {
+            automatic = false
             clock.set(0, now)
             timer.value = 0
             player.pause()
@@ -101,6 +121,8 @@ class Radio : MediaSessionService(), Player.Listener {
     override fun onPlayWhenReadyChanged(playWhenReady: Boolean, reason: Int) {
         handler.removeCallbacks(idle)
         if (!playWhenReady) {
+            skipSession = false
+            handler.removeCallbacks(boundary)
             if (clock.end && reason == Player.PLAY_WHEN_READY_CHANGE_REASON_END_OF_MEDIA_ITEM) arm(0)
             handler.postDelayed(idle, 60000)
         }
@@ -109,8 +131,11 @@ class Radio : MediaSessionService(), Player.Listener {
         handler.removeCallbacks(checkpoint)
         if (isPlaying) {
             checkTime()
-            handler.postDelayed(checkpoint, 60000)
-        } else save()
+            if (player.isPlaying) {
+                schedule()
+                handler.postDelayed(checkpoint, 60000)
+            }
+        } else { handler.removeCallbacks(boundary); save() }
     }
     override fun onPlaybackStateChanged(playbackState: Int) {
         if (playbackState == Player.STATE_ENDED) {

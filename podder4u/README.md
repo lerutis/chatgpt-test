@@ -9,6 +9,11 @@ A lightweight Android 8+ podcast player built with Kotlin, Jetpack Compose and M
 Open [Android builds](https://github.com/lerutis/chatgpt-test/actions/workflows/podder4u.yml), choose a successful run and download the **Podder4U** artifact while signed into GitHub. Extract the ZIP and open **Podder4U.apk**. This is a debug build. If the build cache expires, the signing key may change and require a reinstall, which removes local data.
 
 ## Listen
+ 
+- **Episodes** combines followed podcasts. Pull down to refresh, search by title, sort by date or filter to in-progress episodes. Cached lists are available offline. Audio requires a connection.
+- **Library** has a minus button for each subscription. Unfollow works even if the feed is unavailable. Use **Settings → Export OPML** to back up subscriptions.
+- **Settings** offers Light, Dark and System themes, compact rows and your preferred startup view.
+- **Automatic sleep timer** is opt-in. The default window is 22:00–07:00 local time with a 30-minute countdown. The start is inclusive and the end exclusive. Equal times mean all day. A countdown in progress finishes even after the time window closes. Manual timers take priority.
 
 - **Discover** searches the Swedish and US Apple Podcasts catalogs by default. Change the region for other markets. Availability varies by country. Each search requests up to 100 matches per market.
 - **Discover → Add RSS feed** accepts a direct HTTPS RSS or Atom URL, including a private token link. The app validates it before adding it. Feeds requiring a separate login, browser cookies, DRM or plain HTTP are unsupported. The latest 150 playable feed entries are shown.
@@ -33,4 +38,4 @@ Related AntennaPod reports [#8185](https://github.com/AntennaPod/AntennaPod/issu
 
 ## Build
 
-Run `gradle testDebugUnitTest assembleDebug` inside podder4u with JDK 17, Gradle 8.11.1 and Android SDK 35. Output is in build/outputs/apk/debug. Unit tests cover timer arithmetic. Audio, lock screen and energy use require device tests.
+Run `gradle testDebugUnitTest assembleDebug` inside podder4u with JDK 17, Gradle 8.11.1 and Android SDK 35. Output is in build/outputs/apk/debug. Unit tests cover timer arithmetic, overnight windows, daylight saving time and publication dates. Audio, lock screen and energy use require device tests.
