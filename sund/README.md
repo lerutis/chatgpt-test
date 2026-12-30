@@ -5,7 +5,7 @@ Fristående svensk torrentklient för Windows med RSS, automatisk uppackning och
 ## Ladda ner Sund för Windows x64
 
 <!-- sund-download -->
-[Se publicerade versioner av Sund](https://github.com/lerutis/chatgpt-test/releases?q=Sund)
+**[Hämta Sund 0.13 för Windows x64 (ZIP)](https://github.com/lerutis/chatgpt-test/releases/download/sund-v0.13.0/Sund-0.13-Windows-x64.zip)** · Osignerad testversion · [Kontrollsummor och källkod](https://github.com/lerutis/chatgpt-test/releases/tag/sund-v0.13.0)
 <!-- /sund-download -->
 
 > [!WARNING]
