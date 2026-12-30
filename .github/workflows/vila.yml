@@ -1,7 +1,7 @@
 name: Vila Android
 on:
   push:
-    branches: [main]
+    branches: [main, vila-android]
     paths: ['vila/**', '.github/workflows/vila.yml']
   workflow_dispatch:
 permissions:
