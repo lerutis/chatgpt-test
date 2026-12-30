@@ -1,0 +1,36 @@
+# Podder4U
+
+**Made in Sweden, Erik of Sweden**
+
+A lightweight Android 8+ podcast player built with Kotlin, Jetpack Compose and Media3.
+
+## Install
+
+Open [Android builds](https://github.com/lerutis/chatgpt-test/actions/workflows/podder4u.yml), choose a successful run and download the **Podder4U** artifact while signed into GitHub. Extract the ZIP and open **Podder4U.apk**. This is a debug build. If the build cache expires, the signing key may change and require a reinstall, which removes local data.
+
+## Listen
+
+- **Discover** searches the Swedish and US Apple Podcasts catalogs by default. Change the region for other markets. Availability varies by country. Each search requests up to 100 matches per market.
+- **Discover → Add RSS feed** accepts a direct HTTPS RSS or Atom URL, including a private token link. The app validates it before adding it. Feeds requiring a separate login, browser cookies, DRM or plain HTTP are unsupported. The latest 150 playable feed entries are shown.
+- **Library → Import OPML** imports HTTPS subscriptions from AntennaPod without overwriting existing ones. Playback history is not included.
+- Tap an episode to start a queue. Use the plus icon to append episodes. The active queue lives in the playback service. The last episode, positions, subscriptions and preferences are stored locally. Streaming only.
+- Select 0.75–2× speed and a 1–120 minute timer or stop after the current episode. Timed sleep includes pauses while the service lives. The optional 20-second fade affects player volume only. Timers do not survive process termination.
+
+## Battery and privacy
+
+No periodic feed checks, analytics, shake detection or recurring system alarms. Search terms go to Apple. A direct HTTPS feed URL is fetched directly. Providers serve audio and artwork. Subscription URLs may contain private tokens and are stored locally. Only use trusted URLs.
+
+The player uses Media3 local wake mode during playback. It saves progress each minute and on pause. After a minute paused, the service stops the stream. The timer checks an elapsed-realtime deadline at fade or stop, independent of playback position updates. The screen does not need to be on.
+
+## Device test plan
+
+1. Set a two-minute timer with a long episode and lock the phone. Check fade at 100 seconds and silence at 120 seconds. Resume at normal volume. Repeat at 1.5× with Bluetooth.
+2. Queue two episodes. Select episode end and skip forward 30 seconds with 10 seconds remaining. Verify no sound from the next episode. Repeat without seeking.
+3. Replace a timer, cancel during fade and check volume recovery. Pause and resume within one minute. Rotate the device and check the deadline.
+4. Compare the same audio, network, volume, screen time and headset for one hour playing and two hours idle. Capture before and after with `adb shell dumpsys batterystats se.lerutis.podder4u`. Check CPU time, partial wake locks and traffic. Inspect service state with `adb shell dumpsys activity services se.lerutis.podder4u`. Battery savings have not been measured.
+
+Related AntennaPod reports [#8185](https://github.com/AntennaPod/AntennaPod/issues/8185) and [#8591](https://github.com/AntennaPod/AntennaPod/issues/8591), plus [ClockSleepTimer](https://github.com/AntennaPod/AntennaPod/blob/develop/playback/service/src/main/java/de/danoeh/antennapod/playback/service/internal/ClockSleepTimer.java). They do not establish a common cause.
+
+## Build
+
+Run `gradle testDebugUnitTest assembleDebug` inside podder4u with JDK 17, Gradle 8.11.1 and Android SDK 35. Output is in build/outputs/apk/debug. Unit tests cover timer arithmetic. Audio, lock screen and energy use require device tests.

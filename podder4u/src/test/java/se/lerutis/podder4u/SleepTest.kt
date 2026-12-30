@@ -1,4 +1,4 @@
-package se.lerutis.vila
+package se.lerutis.podder4u
 
 import org.junit.Test
 import org.junit.Assert.*

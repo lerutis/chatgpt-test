@@ -1,0 +1,55 @@
+name: Podder4U Android
+on:
+  push:
+    branches: [main, vila-android]
+    paths: ['podder4u/**', '.github/workflows/podder4u.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.11.1'
+      - uses: actions/cache@v4
+        with:
+          path: ~/.android/debug.keystore
+          key: podder4u-debug-v1
+      - working-directory: podder4u
+        run: gradle testDebugUnitTest assembleDebug
+      - name: Verify APK signature
+        run: |
+          cp podder4u/build/outputs/apk/debug/*.apk Podder4U.apk
+          tools=$(find "$ANDROID_HOME/build-tools" -mindepth 1 -maxdepth 1 -type d | sort -V | tail -1)
+          "$tools/apksigner" verify --verbose Podder4U.apk
+          "$tools/aapt" dump badging Podder4U.apk | grep -E '^(package:|launchable-activity:|sdkVersion:)'
+          sha256sum Podder4U.apk
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Podder4U
+          path: Podder4U.apk
+          if-no-files-found: error
+  publish:
+    needs: build
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: Podder4U
+      - env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          sha256sum Podder4U.apk > SHA256SUMS
+          gh release create "podder4u-$GITHUB_RUN_NUMBER" Podder4U.apk SHA256SUMS --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --prerelease --title "Podder4U · Android #$GITHUB_RUN_NUMBER" --notes "Android 8+ debug build. See podder4u/README.md."

@@ -1,6 +1,7 @@
-package se.lerutis.vila
+package se.lerutis.podder4u
 
 import android.content.Context
+import kotlinx.coroutines.*
 import android.util.Xml
 import org.json.*
 import org.xmlpull.v1.XmlPullParser
@@ -12,18 +13,27 @@ data class Episode(val name: String, val url: String, val show: String, val art:
 data class Show(val name: String, val url: String, val art: String, val episodes: List<Episode> = emptyList())
 
 private fun <T> readUrl(url: String, read: (InputStream) -> T): T {
-    require(url.startsWith("https://")) { "Använd en HTTPS-adress" }
+    require(url.startsWith("https://")) { "Enter an HTTPS address" }
     val c = URL(url).openConnection() as HttpURLConnection
     c.connectTimeout = 8000
     c.readTimeout = 12000
-    c.setRequestProperty("User-Agent", "Vila/0.1 Android")
+    c.setRequestProperty("User-Agent", "Podder4U/0.1 Android")
     return try { c.inputStream.buffered().use(read) } finally { c.disconnect() }
 }
 
-fun search(text: String): List<Show> {
+suspend fun search(text: String, region: String): List<Show> = kotlinx.coroutines.supervisorScope {
+    if (text.startsWith("https://")) return@supervisorScope listOf(feed(text))
+    require(!text.contains("://")) { "Use HTTPS for direct feeds" }
+    val markets = if (region == "SE + US") listOf("SE", "US") else listOf(region)
+    val replies = markets.map { market -> async(Dispatchers.IO) { runCatching { catalog(text, market) } } }.awaitAll()
+    if (replies.all { it.isFailure }) throw replies.first().exceptionOrNull()!!
+    replies.flatMap { it.getOrDefault(emptyList()) }.distinctBy { it.url }
+}
+
+private fun catalog(text: String, market: String): List<Show> {
     if (text.startsWith("https://")) return listOf(feed(text))
     val q = URLEncoder.encode(text, "UTF-8")
-    return readUrl("https://itunes.apple.com/search?country=se&media=podcast&entity=podcast&limit=24&term=$q") {
+    return readUrl("https://itunes.apple.com/search?country=$market&media=podcast&entity=podcast&limit=100&term=$q") {
         val a = JSONObject(it.reader().readText()).getJSONArray("results")
         (0 until a.length()).map { i ->
             val o = a.getJSONObject(i)
@@ -71,7 +81,7 @@ fun feed(url: String): Show = readUrl(url) { input ->
             item = false
         }
     }
-    require(episodes.isNotEmpty()) { "Hittade inga spelbara HTTPS-avsnitt" }
+    require(episodes.isNotEmpty()) { "No playable HTTPS episodes found" }
     Show(title.ifBlank { url }, url, art, episodes)
 }
 

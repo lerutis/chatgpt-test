@@ -1,4 +1,4 @@
-package se.lerutis.vila
+package se.lerutis.podder4u
 
 import android.content.ComponentName
 import android.net.Uri
@@ -85,10 +85,13 @@ private fun time(ms: Long): String {
 
 @Composable private fun App(p: MediaController?) {
     val context = LocalContext.current
-    val prefs = remember { context.getSharedPreferences("vila", 0) }
+    val prefs = remember { context.getSharedPreferences("podder4u", 0) }
     val lib = remember { Library(context) }
     var shows by remember { mutableStateOf(lib.load()) }
     var tab by rememberSaveable { mutableIntStateOf(if (shows.isEmpty()) 1 else 0) }
+    var region by rememberSaveable { mutableStateOf(prefs.getString("region","SE + US") ?: "SE + US") }
+    var addFeed by remember { mutableStateOf(false) }
+    var feedUrl by rememberSaveable { mutableStateOf("") }
     var query by rememberSaveable { mutableStateOf("") }
     var results by remember { mutableStateOf(listOf<Show>()) }
     var detail by remember { mutableStateOf<Show?>(null) }
@@ -104,7 +107,7 @@ private fun time(ms: Long): String {
         busy = true
         scope.launch {
             try { block() } catch (e: CancellationException) { throw e }
-            catch (e: Exception) { note(e.message ?: "Kunde inte läsa innehållet") }
+            catch (e: Exception) { note(e.message ?: "Unable to load content") }
             finally { busy = false }
         }
     }
@@ -119,27 +122,32 @@ private fun time(ms: Long): String {
             val count = merged.size - shows.size
             store(merged)
             tab = 0
-            note("$count nya poddar importerades")
+            note("$count new podcasts imported")
         }
     }
     val owner = LocalLifecycleOwner.current
-    LaunchedEffect(p, timer, owner, p?.isPlaying) {
+    LaunchedEffect(p, timer, owner, p?.isPlaying, tab) {
         if (p == null) return@LaunchedEffect
         val listener = object : Player.Listener {
             override fun onEvents(player: Player, events: Player.Events) { tick = elapsedRealtime() }
-            override fun onPlayerError(error: PlaybackException) { note("Uppspelningen avbröts. Kontrollera anslutningen.") }
+            override fun onPlayerError(error: PlaybackException) { note("Playback interrupted. Check your connection.") }
         }
         p.addListener(listener)
         try {
             owner.lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) {
                 while (isActive) {
                     tick = elapsedRealtime()
-                    delay(if (p.isPlaying || timer > 0) 1000 else Long.MAX_VALUE)
+                    delay(if ((tab == 2 && p.isPlaying) || timer > 0) 1000 else Long.MAX_VALUE)
                 }
             }
         } finally { p.removeListener(listener) }
     }
     val now = tick
+    val position = p?.currentPosition
+    val duration = (p?.duration ?: 0L).coerceAtLeast(0)
+    val queue = if (p != null && p.hasNextMediaItem()) {
+        (p.currentMediaItemIndex+1 until p.mediaItemCount).map { it to p.getMediaItemAt(it) }
+    } else emptyList()
     val current = p?.currentMediaItem
     val playing = p?.playWhenReady == true && p.playbackState != Player.STATE_ENDED
     val last = prefs.getString("last","").orEmpty()
@@ -147,10 +155,10 @@ private fun time(ms: Long): String {
         current.mediaMetadata.artist.toString(), current.mediaMetadata.artworkUri?.toString().orEmpty())
         else Episode(prefs.getString("title","").orEmpty(), last, prefs.getString("show","").orEmpty(),prefs.getString("art","").orEmpty())
     fun play(e: Episode, queue: Boolean = false) {
-        if (p == null) { note("Spelaren är inte ansluten"); return }
+        if (p == null) { note("Player unavailable"); return }
         val item = MediaItem.Builder().setMediaId(e.url).setUri(e.url).setMediaMetadata(MediaMetadata.Builder()
             .setTitle(e.name).setArtist(e.show).setArtworkUri(e.art.takeIf { it.isNotBlank() }?.let { Uri.parse(it) }).build()).build()
-        if (queue && p.mediaItemCount > 0) { p.addMediaItem(item); note("Tillagd i kön"); return }
+        if (queue && p.mediaItemCount > 0) { p.addMediaItem(item); note("Added to queue"); return }
         if (p.currentMediaItem?.mediaId != e.url) p.setMediaItem(item, prefs.getLong("pos:${e.url}", 0))
         else if (p.playbackState == Player.STATE_ENDED) p.seekToDefaultPosition()
         p.setPlaybackSpeed(prefs.getFloat("speed", 1f))
@@ -158,8 +166,8 @@ private fun time(ms: Long): String {
         p.play()
     }
     fun toggle() { if (playing) p?.pause() else play(ep) }
-    val timerLabel = when (timer) { -1L -> "Avsnittsslut"; 0L -> "Sovtimer"; else -> time(timer-now+999) }
-    val tabs = listOf("Bibliotek","Sök","Spelare")
+    val timerLabel = when (timer) { -1L -> "Episode end"; 0L -> "Sleep timer"; else -> time(timer-now+999) }
+    val tabs = listOf("Library","Search","Player")
     val icons = listOf(Icons.Rounded.LibraryMusic, Icons.Rounded.Search, Icons.Rounded.Headphones)
     BackHandler(detail != null || tab == 2) { if (detail != null) detail = null else tab = 0 }
     Scaffold(snackbarHost = { SnackbarHost(snack) }, bottomBar = {
@@ -169,8 +177,8 @@ private fun time(ms: Long): String {
                 verticalAlignment = Alignment.CenterVertically) {
                 Cover(ep.art, 46)
                 Label(ep.name, if (timer != 0L) timerLabel else ep.show, Modifier.weight(1f).padding(horizontal = 10.dp))
-                IconButton({ dialog = true }, enabled = current != null) { Icon(Icons.Rounded.Bedtime,"Sovtimer", tint = Lilac) }
-                FilledIconButton({ toggle() }) { Icon(if (playing) Icons.Rounded.Pause else Icons.Rounded.PlayArrow, "Spela eller pausa") }
+                IconButton({ dialog = true }, enabled = current != null) { Icon(Icons.Rounded.Bedtime,"Sleep timer", tint = Lilac) }
+                FilledIconButton({ toggle() }) { Icon(if (playing) Icons.Rounded.Pause else Icons.Rounded.PlayArrow, "Play or pause") }
             }
             NavigationBar(containerColor = Ink) {
                 tabs.forEachIndexed { i, t ->
@@ -184,11 +192,13 @@ private fun time(ms: Long): String {
             verticalArrangement = Arrangement.spacedBy(14.dp)) {
             item {
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    if (show != null) IconButton({ detail = null }) { Icon(Icons.Rounded.ArrowBack,"Tillbaka") }
+                    if (show != null) IconButton({ detail = null }) { Icon(Icons.Rounded.ArrowBack,"Back") }
                     else Icon(Icons.Rounded.NightlightRound, null, tint = Lilac)
-                    Text("  V I L A", color = Lilac, fontWeight = FontWeight.Bold, fontSize = 14.sp)
-                    Spacer(Modifier.weight(1f))
-                    if (tab == 0 && show == null) TextButton({ importer.launch(arrayOf("*/*")) }, enabled = !busy) { Text("Importera OPML") }
+                    Column(Modifier.weight(1f).padding(start = 8.dp)) {
+                        Text("Podder4U", color = Lilac, fontWeight = FontWeight.Bold, fontSize = 20.sp)
+                        Text("Made in Sweden, Erik of Sweden", color = Muted, fontSize = 11.sp, lineHeight = 14.sp)
+                    }
+                    if (tab == 0 && show == null) TextButton({ importer.launch(arrayOf("*/*")) }, enabled = !busy) { Text("Import OPML") }
                 }
                 if (busy) LinearProgressIndicator(Modifier.fillMaxWidth())
             }
@@ -201,46 +211,69 @@ private fun time(ms: Long): String {
                             val followed = shows.any { it.url == show.url }
                             FilledTonalButton({ runTask { store(if (followed) shows.filterNot { it.url == show.url }
                                 else listOf(show.copy(episodes = emptyList())) + shows) } }, enabled = !busy) {
-                                Text(if (followed) "Sluta följa" else "Följ podden")
+                                Text(if (followed) "Unfollow" else "Follow")
                             }
                         }
                     }
                 }
                 items(show.episodes) { e ->
                     Row(Modifier.fillMaxWidth().clickable { play(e) }.padding(vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-                        Icon(Icons.Rounded.PlayCircle,"Spela", tint = Mint, modifier = Modifier.size(34.dp))
+                        Icon(Icons.Rounded.PlayCircle,"Play", tint = Mint, modifier = Modifier.size(34.dp))
                         Label(e.name, e.date, Modifier.weight(1f).padding(horizontal = 12.dp))
-                        IconButton({ play(e, true) }) { Icon(Icons.Rounded.AddToQueue,"Lägg i kö") }
+                        IconButton({ play(e, true) }) { Icon(Icons.Rounded.AddToQueue,"Add to queue") }
                     }
                     HorizontalDivider(color = Panel)
                 }
             } else if (tab != 2) {
-                item { Text(if (tab == 0) "Mina poddar" else "Hitta poddar", fontSize = 32.sp, fontWeight = FontWeight.Bold) }
+                item { Text(if (tab == 0) "My podcasts" else "Discover", fontSize = 32.sp, fontWeight = FontWeight.Bold) }
                 if (tab == 1) item {
                     fun find() = runTask {
-                        results = withContext(Dispatchers.IO) { search(query.trim()) }
-                        if (results.isEmpty()) note("Inga träffar")
+                        results = withContext(Dispatchers.IO) { search(query.trim(), region) }
+                        if (results.isEmpty()) note("No results. Try another region or add an RSS feed.")
                     }
                     OutlinedTextField(query, { query = it }, Modifier.fillMaxWidth(), singleLine = true,
-                        shape = round, placeholder = { Text("Namn eller RSS-länk") },
+                        shape = round, placeholder = { Text("Podcast name or RSS URL") },
                         keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(imeAction = androidx.compose.ui.text.input.ImeAction.Search),
                         keyboardActions = androidx.compose.foundation.text.KeyboardActions(onSearch = { if (query.isNotBlank()) find() }),
-                        trailingIcon = { FilledIconButton({ find() }, enabled = query.isNotBlank() && !busy) { Icon(Icons.Rounded.Search, "Sök") } })
+                        trailingIcon = { FilledIconButton({ find() }, enabled = query.isNotBlank() && !busy) { Icon(Icons.Rounded.Search, "Search") } })
+                    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
+                        TextButton({ addFeed = true }, enabled = !busy) {
+                            Icon(Icons.Rounded.RssFeed, null, tint = Mint)
+                            Text("  Add RSS feed", color = Mint)
+                        }
+                        Box {
+                            var menu by remember { mutableStateOf(false) }
+                            TextButton({ menu = true }) { Text("Region · $region ▾") }
+                            DropdownMenu(menu, { menu = false }, modifier = Modifier.heightIn(max = 320.dp)) {
+                                val markets = remember { listOf("SE + US") + java.util.Locale.getISOCountries().sorted() }
+                                markets.forEach { code ->
+                                    DropdownMenuItem(text = { Text(if (code == "SE + US") code else java.util.Locale("",code).getDisplayCountry(java.util.Locale.ENGLISH) + " · " + code) },
+                                        onClick = {
+                                            region = code
+                                            prefs.edit().putString("region", code).apply()
+                                            menu = false
+                                            results = emptyList()
+                                            if (query.isNotBlank()) find()
+                                        })
+                                }
+                            }
+                        }
+                    }
                     if (results.isEmpty()) {
                         Spacer(Modifier.height(20.dp))
                         Column(Modifier.fillMaxWidth().clip(round).background(Brush.linearGradient(listOf(Color(0xff38305D), Panel))).padding(22.dp)) {
                             Icon(Icons.Rounded.GraphicEq, null, Modifier.size(42.dp), tint = Mint)
-                            Text("Vad vill du höra?", fontSize = 23.sp, fontWeight = FontWeight.Bold)
-                            Text("Sök i Apple Podcasts eller klistra in en HTTPS-länk till ett flöde.", color = Muted)
-                            Row { listOf("P3", "Historia", "Teknik").forEach { s ->
+                            Text("What are you into?", fontSize = 23.sp, fontWeight = FontWeight.Bold)
+                            Text("Search Apple Podcasts by name or paste a direct HTTPS feed URL.", color = Muted)
+                            Row { listOf("P3", "History", "Tech").forEach { s ->
                                 TextButton({ query = s; find() }, enabled = !busy) { Text(s, color = Mint) }
                             } }
                         }
                     }
                 }
                 if (tab == 0 && shows.isEmpty()) item {
-                    Text("Följ en podd eller importera dina prenumerationer från AntennaPod.", color = Muted)
-                    Button({ tab = 1 }) { Text("Hitta poddar") }
+                    Text("Follow a podcast or import your subscriptions from AntennaPod.", color = Muted)
+                    Button({ tab = 1 }) { Text("Discover") }
                 }
                 items(if (tab == 0) shows else results) { s ->
                     Row(Modifier.fillMaxWidth().clip(round).background(Panel).clickable(enabled = !busy) {
@@ -256,8 +289,8 @@ private fun time(ms: Long): String {
                     }
                 }
             } else if (ep.url.isEmpty()) item {
-                Text("Välj ett avsnitt för att börja lyssna.")
-                Button({ tab = 1 }) { Text("Sök podd") }
+                Text("Pick an episode to start listening.")
+                Button({ tab = 1 }) { Text("Find podcasts") }
             } else {
                 item {
                     Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
@@ -265,8 +298,7 @@ private fun time(ms: Long): String {
                         Spacer(Modifier.height(18.dp))
                         Text(ep.show, color = Mint, maxLines = 1)
                         Text(ep.name, fontSize = 22.sp, fontWeight = FontWeight.Bold, maxLines = 3, overflow = TextOverflow.Ellipsis)
-                        val pos = p?.currentPosition?.takeIf { current != null } ?: prefs.getLong("pos:${ep.url}",0)
-                        val duration = (p?.duration ?: 0L).coerceAtLeast(0)
+                        val pos = position?.takeIf { current != null } ?: prefs.getLong("pos:${ep.url}",0)
                         var drag by remember(ep.url) { mutableStateOf<Float?>(null) }
                         Slider(drag ?: (pos.toFloat()/duration.coerceAtLeast(1)).coerceIn(0f,1f), { drag = it },
                             enabled = duration > 0, onValueChangeFinished = { drag?.let { p?.seekTo((it*duration).toLong()) }; drag = null })
@@ -275,9 +307,9 @@ private fun time(ms: Long): String {
                             Text(if (duration > 0) time(duration) else "–:––",color = Muted)
                         }
                         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(24.dp)) {
-                            IconButton({ p?.seekTo((pos-10000).coerceAtLeast(0)) }) { Icon(Icons.Rounded.Replay10,"Bakåt 10 sekunder", Modifier.size(34.dp)) }
-                            FilledIconButton({ toggle() }, Modifier.size(76.dp)) { Icon(if (playing) Icons.Rounded.Pause else Icons.Rounded.PlayArrow,"Spela eller pausa", Modifier.size(42.dp)) }
-                            IconButton({ p?.seekTo(minOf(pos+30000, duration)) }, enabled = duration > 0) { Icon(Icons.Rounded.Forward30,"Framåt 30 sekunder", Modifier.size(34.dp)) }
+                            IconButton({ p?.seekTo((pos-10000).coerceAtLeast(0)) }) { Icon(Icons.Rounded.Replay10,"Back 10 seconds", Modifier.size(34.dp)) }
+                            FilledIconButton({ toggle() }, Modifier.size(76.dp)) { Icon(if (playing) Icons.Rounded.Pause else Icons.Rounded.PlayArrow,"Play or pause", Modifier.size(42.dp)) }
+                            IconButton({ p?.seekTo(minOf(pos+30000, duration)) }, enabled = duration > 0) { Icon(Icons.Rounded.Forward30,"Forward 30 seconds", Modifier.size(34.dp)) }
                         }
                         Spacer(Modifier.height(18.dp))
                         Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -294,27 +326,52 @@ private fun time(ms: Long): String {
                         }
                     }
                 }
-                if (p != null && p.hasNextMediaItem()) {
-                    item { Text("Härnäst", color = Mint) }
-                    items((p.currentMediaItemIndex+1 until p.mediaItemCount).toList()) { i ->
-                        if (i < p.mediaItemCount) Row(verticalAlignment = Alignment.CenterVertically) {
-                            Text(p.getMediaItemAt(i).mediaMetadata.title.toString(), Modifier.weight(1f))
-                            IconButton({ p.removeMediaItem(i) }) { Icon(Icons.Rounded.Close,"Ta bort") }
+                if (p != null && queue.isNotEmpty()) {
+                    item { Text("Up next", color = Mint) }
+                    items(queue) { (i, queued) ->
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Text(queued.mediaMetadata.title.toString(), Modifier.weight(1f))
+                            IconButton({ if (i < p.mediaItemCount && p.getMediaItemAt(i) == queued) p.removeMediaItem(i) }) { Icon(Icons.Rounded.Close,"Remove") }
                         }
                     }
                 }
             }
         }
     }
+    if (addFeed) AlertDialog(
+        onDismissRequest = { addFeed = false },
+        title = { Text("Add RSS feed") },
+        text = {
+            Column {
+                Text("Paste a direct HTTPS link, including a private subscription URL. Only use feeds you trust.")
+                OutlinedTextField(feedUrl, { feedUrl = it }, singleLine = true, placeholder = { Text("https://…") })
+            }
+        },
+        confirmButton = {
+            Button({
+                val url = feedUrl.trim()
+                addFeed = false
+                runTask {
+                    val loaded = withContext(Dispatchers.IO) { feed(url) }
+                    store(listOf(loaded.copy(episodes = emptyList())) + shows.filterNot { it.url == url })
+                    feedUrl = ""
+                    tab = 0
+                    detail = loaded
+                    note("Added to library")
+                }
+            }, enabled = feedUrl.trim().startsWith("https://") && !busy) { Text("Add") }
+        },
+        dismissButton = { TextButton({ addFeed = false }) { Text("Cancel") } }
+    )
     if (dialog) {
         var minutes by remember { mutableIntStateOf(prefs.getInt("minutes",30)) }
         var fade by remember { mutableStateOf(prefs.getBoolean("fade", true)) }
         fun set(m: Int) {
             prefs.edit().putBoolean("fade",fade).putInt("minutes",minutes).apply()
-            Radio.active?.arm(m) ?: note("Spelaren är inte ansluten")
+            Radio.active?.arm(m) ?: note("Player unavailable")
             dialog = false
         }
-        AlertDialog(onDismissRequest = { dialog = false }, title = { Text("Sovtimer") }, text = {
+        AlertDialog(onDismissRequest = { dialog = false }, title = { Text("Sleep timer") }, text = {
             Column(Modifier.verticalScroll(rememberScrollState())) {
                 Text("$minutes min", fontSize = 32.sp, color = Mint)
                 Slider(minutes.toFloat(), { minutes = it.toInt() }, valueRange = 1f..120f, steps = 118)
@@ -322,12 +379,12 @@ private fun time(ms: Long): String {
                     listOf(10,20,30,60).forEach { m -> TextButton({ minutes = m }, contentPadding = PaddingValues(3.dp)) { Text("$m") } }
                 }
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    Text("Tona ut sista 20 s", Modifier.weight(1f))
+                    Text("Fade out last 20s", Modifier.weight(1f))
                     Switch(fade, { fade = it })
                 }
-                OutlinedButton({ set(-1) }, Modifier.fillMaxWidth()) { Text("Stanna efter avsnittet") }
+                OutlinedButton({ set(-1) }, Modifier.fillMaxWidth()) { Text("Stop after this episode") }
             }
-        }, confirmButton = { Button({ set(minutes) }) { Text("Starta") } },
-            dismissButton = { TextButton({ if (timer != 0L) set(0) else dialog = false }) { Text(if (timer != 0L) "Stäng av" else "Avbryt") } })
+        }, confirmButton = { Button({ set(minutes) }) { Text("Start") } },
+            dismissButton = { TextButton({ if (timer != 0L) set(0) else dialog = false }) { Text(if (timer != 0L) "Turn off" else "Cancel") } })
     }
 }

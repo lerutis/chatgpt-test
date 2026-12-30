@@ -1,4 +1,4 @@
-package se.lerutis.vila
+package se.lerutis.podder4u
 
 import android.os.Handler
 import android.os.Looper
@@ -19,7 +19,7 @@ class Radio : MediaSessionService(), Player.Listener {
     private lateinit var session: MediaSession
     private val clock = Sleep()
     private val handler = Handler(Looper.getMainLooper())
-    private val prefs by lazy { getSharedPreferences("vila", MODE_PRIVATE) }
+    private val prefs by lazy { getSharedPreferences("podder4u", MODE_PRIVATE) }
     private var last = ""
     private val tick = Runnable { checkTime() }
     private val checkpoint = object : Runnable {
