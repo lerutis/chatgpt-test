@@ -5,7 +5,7 @@ Fristående svensk torrentklient för Windows med RSS, automatisk uppackning och
 ## Ladda ner Sund för Windows x64
 
 <!-- sund-download -->
-[Hämta Sund 0.13 för Windows x64 (ZIP)](https://github.com/lerutis/chatgpt-test/releases/download/sund-v0.13.0/Sund-0.13-Windows-x64.zip) · Osignerad testversion · [Filer och kontrollsummor](https://github.com/lerutis/chatgpt-test/releases/tag/sund-v0.13.0)
+[Hämta Sund 0.14 för Windows x64 (ZIP)](https://github.com/lerutis/chatgpt-test/releases/download/sund-v0.14.0/Sund-0.14-Windows-x64.zip) · Osignerad testversion · [Filer och kontrollsummor](https://github.com/lerutis/chatgpt-test/releases/tag/sund-v0.14.0)
 <!-- /sund-download -->
 
 > [!WARNING]
@@ -28,6 +28,7 @@ Tillägget finns i mappen `connect` i Windows-paketet från 0.14. Välj sajter i
 ## Tidigare versioner
 
 <!-- sund-archive -->
+- [Hämta Sund 0.13 för Windows x64 (ZIP)](https://github.com/lerutis/chatgpt-test/releases/download/sund-v0.13.0/Sund-0.13-Windows-x64.zip) · Osignerad testversion · [Filer och kontrollsummor](https://github.com/lerutis/chatgpt-test/releases/tag/sund-v0.13.0)
 - [Hämta Sund 0.12 för Windows x64 (ZIP)](https://github.com/lerutis/chatgpt-test/releases/download/sund-v0.12.0/Sund-0.12-Windows-x64.zip) · Defender-larm · avvakta med installation · [Filer och kontrollsummor](https://github.com/lerutis/chatgpt-test/releases/tag/sund-v0.12.0)
 - [Hämta Sund 0.11 för Windows x64 (ZIP)](https://github.com/lerutis/chatgpt-test/releases/download/sund-v0.11.0/Sund-0.11-Windows-x64.zip) · Testversion · [Filer och kontrollsummor](https://github.com/lerutis/chatgpt-test/releases/tag/sund-v0.11.0)
 - [Hämta Sund 0.10 för Windows x64 (ZIP)](https://github.com/lerutis/chatgpt-test/releases/download/sund-v0.10.0/Sund-0.10-Windows-x64.zip) · Defender-larm · avvakta med installation · [Filer och kontrollsummor](https://github.com/lerutis/chatgpt-test/releases/tag/sund-v0.10.0)
