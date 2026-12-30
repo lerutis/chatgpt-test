@@ -103,7 +103,7 @@ private fun time(ms: Long): String {
 }
 
 @OptIn(ExperimentalMaterial3Api::class)
-@Composable private fun App(p: MediaController?, theme: String, changeTheme: (String) -> Unit) {
+@Composable internal fun App(p: MediaController?, theme: String, changeTheme: (String) -> Unit) {
     val context = LocalContext.current
     val prefs = remember { context.getSharedPreferences("podder4u", 0) }
     val lib = remember { Library(context) }

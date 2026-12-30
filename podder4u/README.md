@@ -6,10 +6,12 @@ A lightweight Android 8+ podcast player built with Kotlin, Jetpack Compose and M
 
 ## Install
 
+Version 0.2 uses a separate application ID so 0.1.1 remains installed with its data. Subscriptions and progress do not automatically transfer. Reimport your original OPML file or follow your shows in the new app. The new launcher has five tabs.
+
 Open [Android builds](https://github.com/lerutis/chatgpt-test/actions/workflows/podder4u.yml), choose a successful run and download the **Podder4U** artifact while signed into GitHub. Extract the ZIP and open **Podder4U.apk**. This is a debug build. If the build cache expires, the signing key may change and require a reinstall, which removes local data.
 
 ## Listen
- 
+
 - **Episodes** combines followed podcasts. Pull down to refresh, search by title, sort by date or filter to in-progress episodes. Cached lists are available offline. Audio requires a connection.
 - **Library** has a minus button for each subscription. Unfollow works even if the feed is unavailable. Use **Settings → Export OPML** to back up subscriptions.
 - **Settings** offers Light, Dark and System themes, compact rows and your preferred startup view.
@@ -32,7 +34,7 @@ The player uses Media3 local wake mode during playback. It saves progress each m
 1. Set a two-minute timer with a long episode and lock the phone. Check fade at 100 seconds and silence at 120 seconds. Resume at normal volume. Repeat at 1.5× with Bluetooth.
 2. Queue two episodes. Select episode end and skip forward 30 seconds with 10 seconds remaining. Verify no sound from the next episode. Repeat without seeking.
 3. Replace a timer, cancel during fade and check volume recovery. Pause and resume within one minute. Rotate the device and check the deadline.
-4. Compare the same audio, network, volume, screen time and headset for one hour playing and two hours idle. Capture before and after with `adb shell dumpsys batterystats se.lerutis.podder4u`. Check CPU time, partial wake locks and traffic. Inspect service state with `adb shell dumpsys activity services se.lerutis.podder4u`. Battery savings have not been measured.
+4. Compare the same audio, network, volume, screen time and headset for one hour playing and two hours idle. Capture before and after with `adb shell dumpsys batterystats se.erikofsweden.podder4u`. Check CPU time, partial wake locks and traffic. Inspect service state with `adb shell dumpsys activity services se.erikofsweden.podder4u`. Battery savings have not been measured.
 
 Related AntennaPod reports [#8185](https://github.com/AntennaPod/AntennaPod/issues/8185) and [#8591](https://github.com/AntennaPod/AntennaPod/issues/8591), plus [ClockSleepTimer](https://github.com/AntennaPod/AntennaPod/blob/develop/playback/service/src/main/java/de/danoeh/antennapod/playback/service/internal/ClockSleepTimer.java). They do not establish a common cause.
 

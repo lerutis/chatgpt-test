@@ -7,13 +7,14 @@ android {
     namespace 'se.lerutis.podder4u'
     compileSdk 35
     defaultConfig {
-        applicationId 'se.lerutis.podder4u'
+        applicationId 'se.erikofsweden.podder4u'
         minSdk 26
         targetSdk 35
         versionCode = (System.getenv('GITHUB_RUN_NUMBER') ?: '1').toInteger()
         versionName = '0.2.' + versionCode
     }
     signingConfigs.debug.storeFile = file(System.getProperty('user.home') + '/.android/debug.keystore')
+    testOptions { unitTests.includeAndroidResources = true }
     buildFeatures { compose true }
     compileOptions {
         sourceCompatibility JavaVersion.VERSION_17
@@ -30,5 +31,16 @@ dependencies {
     implementation 'androidx.media3:media3-session:1.6.1'
     implementation 'androidx.media3:media3-exoplayer:1.6.1'
     implementation 'io.coil-kt:coil-compose:2.7.0'
+    debugImplementation 'androidx.compose.ui:ui-test-manifest'
+    testImplementation 'androidx.compose.ui:ui-test-junit4'
+    testImplementation 'org.robolectric:robolectric:4.14.1'
+    testImplementation 'androidx.test:core:1.6.1'
     testImplementation 'junit:junit:4.13.2'
+}
+
+tasks.withType(Test).configureEach {
+    testLogging {
+        events "passed", "failed", "skipped"
+        exceptionFormat "full"
+    }
 }
