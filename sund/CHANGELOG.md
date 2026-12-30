@@ -1,10 +1,10 @@
 # Versionshistorik
 
-## 0.13.0 · Kandidat · torrentimport
+## 0.13.0 · Osignerad testversion · torrentimport
 
 - Motorn använder loggnivå error för att undvika att Transmission 4.1.5 formaterar binära v2-data som UTF-8 i varningsloggen. Motorvarningar och informationsrader utelämnas. Fel och Sunds egen aktivitetslogg finns kvar.
 - Import av torrentfiler kontrollerar metadatans struktur. Hybridfiler lämnas oförändrade. Filer med enbart v2 får ett separat felmeddelande i Sund. Magnetlänkar och URL:er hämtade direkt av motorn omfattas inte av filkontrollen.
-- Ändringen finns i källkoden och ingår inte i den publicerade versionen 0.12.
+- [Hämta 0.13 för Windows x64](https://github.com/lerutis/chatgpt-test/releases/download/sund-v0.13.0/Sund-0.13-Windows-x64.zip).
 
 ## 0.12.0 · Testversion
 

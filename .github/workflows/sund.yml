@@ -121,7 +121,7 @@ jobs:
           }
           if ($failed -or !$status.AntivirusSignatureLastUpdated -or $status.AntivirusSignatureLastUpdated -lt (Get-Date).AddDays(-1)) { throw 'Review failed or definitions out of date' }
   build:
-    if: ${{ !inputs.scan_only && !startsWith(github.event.head_commit.message, '[sund-review]') && !startsWith(github.event.head_commit.message, '[sund-rescan]') }}
+    if: ${{ !startsWith(github.event.head_commit.message, '[sund-index]') && !inputs.scan_only && !startsWith(github.event.head_commit.message, '[sund-review]') && !startsWith(github.event.head_commit.message, '[sund-rescan]') }}
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -266,16 +266,56 @@ jobs:
           mkdir -p verify
           gh release download "$tag" -p "$zip" -D verify
           cmp "$zip" "verify/$zip"
+  downloads:
+    needs: release
+    if: always() && github.ref == 'refs/heads/main' && github.event_name == 'push' && github.repository == 'lerutis/chatgpt-test' && (needs.release.result == 'success' || startsWith(github.event.head_commit.message, '[sund-index]'))
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    concurrency: sund-downloads
+    steps:
+      - name: Samla Sunds publicerade versioner på nedladdningssidan
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          set -euo pipefail
           gh api "repos/$GH_REPO/contents/sund/README.md?ref=main" > page.json
-          base="https://github.com/$GH_REPO/releases"
-          export LINE="**[Hämta Sund $version för Windows x64 (ZIP)]($base/download/$tag/$zip)** · $label · [Kontrollsummor och källkod]($base/tag/$tag)"
+          gh api --paginate "repos/$GH_REPO/releases?per_page=100" | jq -c '.[] | select(.draft == false) | [.tag_name, .name, [.assets[].name]]' > releases.jsonl
           python - <<'PY'
           import base64, json, os, re
           page = json.load(open("page.json"))
           text = base64.b64decode(page["content"]).decode()
-          text, count = re.subn(r"<!-- sund-download -->.*?<!-- /sund-download -->", lambda _: "<!-- sund-download -->\n"+os.environ["LINE"]+"\n<!-- /sund-download -->", text, flags=re.S)
-          assert count == 1
-          json.dump(dict(message="Uppdatera Sunds nedladdningslänk", branch="main", sha=page["sha"], content=base64.b64encode(text.encode()).decode()),open("update.json","w"))
+          base = "https://github.com/" + os.environ["GH_REPO"] + "/releases"
+          items = {}
+          for row in open("releases.jsonl"):
+              tag, title, assets = json.loads(row)
+              m = re.fullmatch(r"sund-v(\d+\.\d+)\.0", tag)
+              if not m:
+                  continue
+              v = m[1]
+              name = f"Sund-{v}-Windows-x64.zip"
+              if name not in assets:
+                  continue
+              status = "Osignerad testversion" if "Osignerad" in (title or "") else "Testversion"
+              if v in ("0.9","0.10","0.12"):
+                  status = "Defender-larm · avvakta med installation"
+              details = f"[Filer och kontrollsummor]({base}/tag/{tag})"
+              items[tuple(map(int,v.split(".")))] = f"[Hämta Sund {v} för Windows x64 (ZIP)]({base}/download/{tag}/{name}) · {status} · {details}"
+          assert (0,13) in items
+          latest, *old = [items[k] for k in sorted(items,reverse=True)]
+          for i in range(10,2,-1):
+              if (0,i) not in items:
+                  link = f"https://github.com/{os.environ['GH_REPO']}/raw/refs/heads/main/sund/downloads/Sund-0.{i}-Windows-x64.zip"
+                  old.append(f"[Sund 0.{i} för Windows x64 (ZIP)]({link})" + (" · Defender-larm · avvakta med installation" if i>=9 else ""))
+          for key, value in [("download", latest), ("archive", "\n".join("- "+line for line in old))]:
+              start, end = f"<!-- sund-{key} -->", f"<!-- /sund-{key} -->"
+              assert text.count(start) == text.count(end) == 1
+              text = text.split(start)[0] + start+"\n"+value+"\n"+end + text.split(end)[1]
+          if text != base64.b64decode(page["content"]).decode():
+              json.dump(dict(message="Uppdatera Sunds nedladdningssida",branch="main",sha=page["sha"],content=base64.b64encode(text.encode()).decode()),open("update.json","w"))
+          print(latest, *old, sep="\n")
           PY
-          gh api -X PUT "repos/$GH_REPO/contents/sund/README.md" --input update.json --silent
-          echo "$LINE" >> "$GITHUB_STEP_SUMMARY"
+          if test -f update.json; then
+            gh api -X PUT "repos/$GH_REPO/contents/sund/README.md" --input update.json --silent
+          fi

@@ -11,6 +11,8 @@ Fristående svensk torrentklient för Windows med RSS, automatisk uppackning och
 > [!WARNING]
 > Defender har flaggat tidigare versioner av Sund, bland annat 0.9 och 0.12. Orsaken utreds. Om Defender varnar, låt filen ligga i karantän. [Säkerhetsgranskning och underlag för Microsoft](security/README.md).
 
+[Installationsguide](LAS-MIG.txt) · [Versionshistorik](CHANGELOG.md)
+
 Packa upp hela ZIP-filen och starta **Sund.exe**. Mappen **engine** måste ligga kvar bredvid programmet. Sund startar och stoppar sin egen Transmission-motor. Den har en egen kö och kräver ingen separat installation.
 
 **Vid uppgradering** behåll Sunds datamapp och använd samma Windows-konto. Torrents i externa Transmission ligger kvar där. Undvik att båda programmen skriver till samma filer. För tjänsteläge ska även mappen engine kopieras vid uppdatering.
@@ -19,14 +21,17 @@ Packa upp hela ZIP-filen och starta **Sund.exe**. Mappen **engine** måste ligga
 
 ## Tidigare versioner
 
-[Sund 0.12 · under utredning](https://github.com/lerutis/chatgpt-test/releases/tag/sund-v0.12.0)
+<!-- sund-archive -->
+[Sund 0.12 · under utredning](https://github.com/lerutis/chatgpt-test/releases/download/sund-v0.12.0/Sund-0.12-Windows-x64.zip)
 
 > [!WARNING]
 > **Sund 0.10 är under utredning.** Windows har rapporterat en trojan i Sund.exe. [Kontrollbygget på GitHub](https://github.com/lerutis/chatgpt-test/actions/runs/52266289169) gav samma EXE-fil och Defender hittade inga hot där. Orsaken till larmet är fortfarande okänd. Avvakta med att köra 0.10 och behåll flaggade filer i karantän.
 
 - [Sund 0.9 för Windows x64 – ZIP](https://github.com/lerutis/chatgpt-test/raw/refs/heads/main/sund/downloads/Sund-0.9-Windows-x64.zip) · föregående testversion
 - [Sund 0.10 för Windows x64 – ZIP](https://github.com/lerutis/chatgpt-test/raw/refs/heads/main/sund/downloads/Sund-0.10-Windows-x64.zip) · under utredning
-- [Alla versioner](downloads/) · [SHA-256](downloads/SHA256SUMS.txt) · [Installationsguide](LAS-MIG.txt) · [Versionshistorik](CHANGELOG.md)
+<!-- /sund-archive -->
+
+[SHA-256 för 0.3–0.10](downloads/SHA256SUMS.txt) · [Installationsguide](LAS-MIG.txt) · [Versionshistorik](CHANGELOG.md)
 
 ## Nytt i 0.10
 
