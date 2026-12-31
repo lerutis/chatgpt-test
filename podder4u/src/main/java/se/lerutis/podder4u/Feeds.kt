@@ -9,7 +9,8 @@ import java.io.InputStream
 import java.net.*
 import java.io.File
 
-data class Episode(val name: String, val url: String, val show: String, val art: String, val date: String = "", val timestamp: Long = published(date))
+data class Episode(val name: String, val url: String, val show: String, val art: String, val date: String = "", val timestamp: Long = published(date),
+    val description: String? = "", val duration: String = "")
 data class Show(val name: String, val url: String, val art: String, val episodes: List<Episode> = emptyList())
 
 private fun <T> readUrl(url: String, read: (InputStream) -> T): T {
@@ -56,7 +57,23 @@ fun importOpml(input: InputStream): List<Show> {
     return result.distinctBy { it.url }
 }
 
-fun feed(url: String): Show = readUrl(url) { input ->
+private fun XmlPullParser.bodyText(): String {
+    val level = depth
+    val result = StringBuilder()
+    while (next() != XmlPullParser.END_DOCUMENT) {
+        if (eventType == XmlPullParser.END_TAG && depth == level) break
+        if (eventType == XmlPullParser.TEXT) result.append(text)
+        if (eventType == XmlPullParser.START_TAG && name in listOf("p","li","br","div")) result.appendLine()
+    }
+    val raw = result.toString().trim()
+    return if (raw.contains('<') || raw.contains("&amp;") || raw.contains("&#") || raw.contains("&nbsp;"))
+        android.text.Html.fromHtml(raw, android.text.Html.FROM_HTML_MODE_COMPACT).toString().trim()
+    else raw
+}
+
+fun feed(url: String): Show = readUrl(url) { parseFeed(url,it) }
+
+internal fun parseFeed(url: String, input: InputStream): Show {
     val p = Xml.newPullParser()
     p.setInput(input, null)
     var title = ""
@@ -65,24 +82,37 @@ fun feed(url: String): Show = readUrl(url) { input ->
     var name = ""
     var date = ""
     var audio = ""
+    var notes = ""
+    var duration = ""
     val episodes = mutableListOf<Episode>()
     while (p.next() != XmlPullParser.END_DOCUMENT && episodes.size < 150) {
         if (p.eventType == XmlPullParser.START_TAG) when(p.name) {
-            "item", "entry" -> { item = true; name = ""; date = ""; audio = "" }
+            "item", "entry" -> { item = true; name = ""; date = ""; audio = ""; notes = ""; duration = "" }
             "title" -> if (item) name = p.nextText().trim() else if (title.isBlank()) title = p.nextText().trim()
             "image" -> if (!item && p.attr("href").isNotEmpty()) art = p.attr("href")
             "url" -> if (!item && art.isEmpty()) art = p.nextText().trim()
             "pubDate", "published" -> if (item) date = p.nextText().trim()
+            "description", "summary", "encoded", "content" -> if (item) {
+                val value = p.bodyText()
+                if (value.length > notes.length) notes = value
+            }
+            "duration" -> if (item) {
+                val value = p.bodyText()
+                duration = value.toLongOrNull()?.let { seconds ->
+                    if (seconds >= 3600) "%d:%02d:%02d".format(seconds/3600, seconds/60%60, seconds%60)
+                    else "%d:%02d".format(seconds/60, seconds%60)
+                } ?: value
+            }
             "enclosure" -> if (item && !p.attr("type").startsWith("image")) audio = p.attr("url")
             "link" -> if (item && p.attr("rel") == "enclosure") audio = p.attr("href")
         }
         if (p.eventType == XmlPullParser.END_TAG && p.name in listOf("item","entry")) {
-            if (audio.startsWith("https://")) episodes.add(Episode(name.ifBlank { title }, audio, title, art, date))
+            if (audio.startsWith("https://")) episodes.add(Episode(name.ifBlank { title }, audio, title, art, date, description = notes, duration = duration))
             item = false
         }
     }
     require(episodes.isNotEmpty()) { "No playable HTTPS episodes found" }
-    Show(title.ifBlank { url }, url, art, episodes)
+    return Show(title.ifBlank { url }, url, art, episodes)
 }
 
 class Library(ctx: Context) {
@@ -96,13 +126,14 @@ class Library(ctx: Context) {
             val rows = o.optJSONArray(3) ?: JSONArray()
             Show(title, o.getString(1), art, (0 until rows.length()).map { j ->
                 val row = rows.getJSONArray(j)
-                Episode(row.getString(0), row.getString(1), title, art, row.getString(2), row.getLong(3))
+                Episode(row.getString(0), row.getString(1), title, art, row.getString(2), row.getLong(3),
+                    if (row.isNull(4)) null else row.getString(4), row.optString(5,""))
             })
         }
     }.getOrDefault(emptyList())
     @Synchronized fun write(shows: List<Show>) {
         val tmp = File(file.parentFile, "library.tmp")
-        tmp.writeText(JSONArray(shows.map { listOf(it.name, it.url, it.art, it.episodes.map { e -> listOf(e.name, e.url, e.date, e.timestamp) }) }).toString())
+        tmp.writeText(JSONArray(shows.map { listOf(it.name, it.url, it.art, it.episodes.map { e -> listOf(e.name, e.url, e.date, e.timestamp, e.description, e.duration) }) }).toString())
         check(tmp.renameTo(file))
     }
 }

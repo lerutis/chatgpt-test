@@ -121,6 +121,7 @@ private fun time(ms: Long): String {
     var feedUrl by rememberSaveable { mutableStateOf("") }
     var query by rememberSaveable { mutableStateOf("") }
     var results by remember { mutableStateOf(listOf<Show>()) }
+    var selected by remember { mutableStateOf<Episode?>(null) }
     var detail by remember { mutableStateOf<Show?>(null) }
     var busy by remember { mutableStateOf(false) }
     var dialog by remember { mutableStateOf(false) }
@@ -218,7 +219,14 @@ private fun time(ms: Long): String {
         if (p == null) { note("Player unavailable"); return }
         val item = MediaItem.Builder().setMediaId(e.url).setUri(e.url).setMediaMetadata(MediaMetadata.Builder()
             .setTitle(e.name).setArtist(e.show).setArtworkUri(e.art.takeIf { it.isNotBlank() }?.let { Uri.parse(it) }).build()).build()
-        if (queue && p.mediaItemCount > 0) { p.addMediaItem(item); note("Added to queue"); return }
+        if (queue) {
+            if (p.mediaItemCount == 0) {
+                p.pause()
+                p.setMediaItem(item, prefs.getLong("pos:${e.url}", 0))
+            } else p.addMediaItem(item)
+            note("Added to queue")
+            return
+        }
         if (p.currentMediaItem?.mediaId != e.url) p.setMediaItem(item, prefs.getLong("pos:${e.url}", 0))
         else if (p.playbackState == Player.STATE_ENDED) p.seekToDefaultPosition()
         p.setPlaybackSpeed(prefs.getFloat("speed", 1f))
@@ -288,8 +296,8 @@ private fun time(ms: Long): String {
                     }
                 }
                 items(show.episodes) { e ->
-                    Row(Modifier.fillMaxWidth().clickable { play(e) }.padding(vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-                        Icon(Icons.Rounded.PlayCircle,"Play", tint = Mint, modifier = Modifier.size(34.dp))
+                    Row(Modifier.fillMaxWidth().clickable { selected = e }.padding(vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+                        Icon(Icons.Rounded.Article,"Episode details", tint = Mint, modifier = Modifier.size(34.dp))
                         Label(e.name, e.date.take(16), Modifier.weight(1f).padding(horizontal = 12.dp))
                         IconButton({ play(e, true) }) { Icon(Icons.Rounded.AddToQueue,"Add to queue") }
                     }
@@ -330,7 +338,7 @@ private fun time(ms: Long): String {
                     Button({ tab = 1 }) { Text("Discover") }
                 } else if (rows.isEmpty()) item { Text(if (refreshing) "Updating feeds…" else "No matching episodes") }
                 items(rows, key = { it.url }) { e ->
-                    Row(Modifier.fillMaxWidth().clip(round).clickable { play(e) }.padding(vertical = if (compact) 1.dp else 7.dp),
+                    Row(Modifier.fillMaxWidth().clip(round).clickable { selected = e }.padding(vertical = if (compact) 1.dp else 7.dp),
                         verticalAlignment = Alignment.CenterVertically) {
                         Cover(e.art, if (compact) 40 else 60)
                         Column(Modifier.weight(1f).padding(horizontal = 10.dp)) {
@@ -480,6 +488,67 @@ private fun time(ms: Long): String {
                 }
             }, enabled = !busy) { Text("Unfollow") } },
             dismissButton = { TextButton({ remove = null }) { Text("Cancel") } })
+    }
+    selected?.let { original ->
+        val source = remember(original, shows) {
+            shows.firstOrNull { show -> show.episodes.any { it.url == original.url } }
+        }
+        val e = source?.episodes?.firstOrNull { it.url == original.url } ?: original
+        LaunchedEffect(original.url) {
+            if (source != null && e.description == null && !refreshing && !busy) refresh(source)
+        }
+        val same = current?.mediaId == e.url
+        val resume = if (same) position ?: 0L else prefs.getLong("pos:${e.url}",0)
+        androidx.compose.ui.window.Dialog(
+            onDismissRequest = { selected = null },
+            properties = androidx.compose.ui.window.DialogProperties(usePlatformDefaultWidth = false)
+        ) {
+            Surface(Modifier.fillMaxSize()) {
+                Column(Modifier.fillMaxSize().safeDrawingPadding().padding(horizontal = 20.dp)) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        IconButton({ selected = null }) { Icon(Icons.Rounded.ArrowBack,"Back to list") }
+                        Text("Episode details", style = MaterialTheme.typography.titleLarge)
+                    }
+                    Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(vertical = 16.dp),
+                        verticalArrangement = Arrangement.spacedBy(14.dp)) {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Cover(e.art, 84)
+                            Column(Modifier.padding(start = 16.dp)) {
+                                Text(e.show, color = Mint, fontWeight = FontWeight.SemiBold)
+                                val day = if (e.timestamp > 0) java.time.Instant.ofEpochMilli(e.timestamp)
+                                    .atZone(java.time.ZoneId.systemDefault()).toLocalDate().toString() else e.date
+                                Text(listOf(day,e.duration).filter { it.isNotBlank() }.joinToString("  ·  "), color = Muted)
+                            }
+                        }
+                        Text(e.name, style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
+                        HorizontalDivider()
+                        Text("Description", color = Lilac, fontWeight = FontWeight.Bold)
+                        androidx.compose.foundation.text.selection.SelectionContainer {
+                            Text(when {
+                                e.description == null && refreshing -> "Loading episode details…"
+                                e.description == null -> "Details unavailable. Pull down in the episode list to try again."
+                                e.description.isBlank() -> "No description provided by the podcast."
+                                else -> e.description
+                            }, lineHeight = 25.sp)
+                        }
+                    }
+                    Row(Modifier.fillMaxWidth().padding(vertical = 12.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                        Button({
+                            if (same && playing) p?.pause() else play(e)
+                            selected = null
+                        }, Modifier.weight(1f)) {
+                            Icon(if (same && playing) Icons.Rounded.Pause else Icons.Rounded.PlayArrow,null)
+                            Text(when {
+                                same && playing -> "Pause"
+                                resume > 0 && !(same && p?.playbackState == Player.STATE_ENDED) -> "Resume · ${time(resume)}"
+                                else -> "Play"
+                            })
+                        }
+                        OutlinedButton({ play(e, true); selected = null }) { Text("Add to queue") }
+                    }
+                }
+            }
+        }
     }
     if (addFeed) AlertDialog(
         onDismissRequest = { addFeed = false },

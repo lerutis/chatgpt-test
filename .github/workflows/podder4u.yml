@@ -25,19 +25,19 @@ jobs:
         with:
           path: ~/.android/debug.keystore
           key: podder4u-debug-v1
-      - name: Prepare debug key if missing
-        run: |
-          mkdir -p ~/.android
-          if [ ! -f ~/.android/debug.keystore ]; then
-            keytool -genkeypair -keystore ~/.android/debug.keystore -alias androiddebugkey -storepass android -keypass android -keyalg RSA -keysize 2048 -validity 10000 -dname "CN=Android Debug,O=Android,C=US"
-          fi
+      - name: Require existing Podder4U signing key
+        run: test -s ~/.android/debug.keystore
       - working-directory: podder4u
         run: gradle testDebugUnitTest assembleDebug
       - name: Verify APK signature
         run: |
           cp podder4u/build/outputs/apk/debug/*.apk Podder4U.apk
           tools=$(find "$ANDROID_HOME/build-tools" -mindepth 1 -maxdepth 1 -type d | sort -V | tail -1)
-          "$tools/apksigner" verify --verbose --print-certs Podder4U.apk
+          "$tools/apksigner" verify --verbose --print-certs Podder4U.apk | tee cert.txt
+          grep -F 'certificate SHA-256 digest: afd537f5ce8997906d74b1f00d89790c03692d3a25345024d24bb66804af4878' cert.txt
+          "$tools/aapt" dump badging Podder4U.apk > package.txt
+          grep -F "package: name='se.erikofsweden.podder4u' versionCode='$GITHUB_RUN_NUMBER'" package.txt
+          test "$GITHUB_RUN_NUMBER" -gt 4
           "$tools/aapt" dump badging Podder4U.apk | grep -E '^(package:|launchable-activity:|sdkVersion:)'
           sha256sum Podder4U.apk
       - uses: actions/upload-artifact@v4
