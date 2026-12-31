@@ -4,15 +4,15 @@
 
 A lightweight Android 8+ podcast player built with Kotlin, Jetpack Compose and Media3.
 
-## [Download Podder4U 0.2.4 for Android (ZIP)](https://github.com/lerutis/chatgpt-test/actions/runs/52651540877/artifacts/18200326352)
+## [Download Podder4U 0.3.5 for Android (ZIP)](https://github.com/lerutis/chatgpt-test/actions/runs/52873011988/artifacts/18291157465)
 
 Sign in to GitHub, download the ZIP, extract it and open **Podder4U.apk** on your phone. Requires Android 8 or later.
 
 ## Install
 
-Version 0.2 uses a separate application ID so 0.1.1 remains installed with its data. Subscriptions and progress do not automatically transfer. Reimport your original OPML file or follow your shows in the new app. The new launcher has five tabs.
+Already on **0.2.4**? Open the APK and choose **Update**. Keep the existing app installed to preserve your subscriptions, settings and playback progress. The original 0.1.1 uses another application ID and cannot be upgraded in place.
 
-If the link expires, open [Android builds](https://github.com/lerutis/chatgpt-test/actions/workflows/podder4u.yml) and download the **Podder4U** artifact from a successful run. This is a debug build. If the build cache expires, the signing key may change and require a reinstall, which removes local data.
+If the link expires, open [Android builds](https://github.com/lerutis/chatgpt-test/actions/workflows/podder4u.yml) and download the **Podder4U** artifact from a successful run. This is a debug build. The build checks the application ID, version code and signing certificate against 0.2.4. A missing signing key stops publication.
 
 ## Listen
 
@@ -24,7 +24,7 @@ If the link expires, open [Android builds](https://github.com/lerutis/chatgpt-te
 - **Discover** searches the Swedish and US Apple Podcasts catalogs by default. Change the region for other markets. Availability varies by country. Each search requests up to 100 matches per market.
 - **Discover → Add RSS feed** accepts a direct HTTPS RSS or Atom URL, including a private token link. The app validates it before adding it. Feeds requiring a separate login, browser cookies, DRM or plain HTTP are unsupported. The latest 150 playable feed entries are shown.
 - **Library → Import OPML** imports HTTPS subscriptions from AntennaPod without overwriting existing ones. Playback history is not included.
-- Tap an episode to start a queue. Use the plus icon to append episodes. The active queue lives in the playback service. The last episode, positions, subscriptions and preferences are stored locally. Streaming only.
+- Tap an episode in Episodes or a podcast list to read its description, publication date and duration when available. Choose **Play**, **Resume** or **Add to queue**. Opening details leaves playback unchanged. Older cached entries may need a connection to fetch notes once. The active queue lives in the playback service. The last episode, positions, subscriptions and preferences are stored locally. Streaming only.
 - Select 0.75–2× speed and a 1–120 minute timer or stop after the current episode. Timed sleep includes pauses while the service lives. The optional 20-second fade affects player volume only. Timers do not survive process termination.
 
 ## Battery and privacy
